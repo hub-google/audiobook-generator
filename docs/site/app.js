@@ -13,7 +13,7 @@ const SOURCES=[
 ];
 let progressGeneration=0,progressTaskId=null,progressTimer=null,progressJobRuns="",progressBusy=false,progressRawLog="";
 let progressLiveCursor=0,progressLiveBusy=false,progressArchiveLogLoaded=false;
-let editCleanerInitial="",queue=null,queueSha=null,latestRuns=[],parsedCatalog=null,editorTaskId=null,reviewTaskId=null,chapterPickerExcluded=null,chapterPickerOrder=null,rankingNovels=[],rankingSelected=new Set(),selectedPending=new Set(),selectedCompleted=new Set(),chapterSelectedRows=new Set(),chapterPage=0,chapterPageSize=200,chapterEditingIndex=null,editorParsedCatalog=null,chapterPickerMode="create",pickerOriginalCatalog=null,pickerOriginalDuplicateState=null;
+let editorSession=0,editCleanerInitial="",queue=null,queueSha=null,latestRuns=[],parsedCatalog=null,editorTaskId=null,reviewTaskId=null,chapterPickerExcluded=null,chapterPickerOrder=null,rankingNovels=[],rankingSelected=new Set(),selectedPending=new Set(),selectedCompleted=new Set(),chapterSelectedRows=new Set(),chapterPage=0,chapterPageSize=200,chapterEditingIndex=null,editorParsedCatalog=null,chapterPickerMode="create",pickerOriginalCatalog=null,pickerOriginalDuplicateState=null;
 const $=id=>document.getElementById(id), text=(node,value)=>{node.textContent=value==null?"":String(value)};
 function notice(message,kind="ok"){const n=$("message");text(n,message);n.className="notice"+(kind==="error"?" error":"");}
 const dateLabel=v=>v?new Date(v).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"—";
@@ -451,7 +451,7 @@ function naturalChapterOrder(task){
 function openEditor(id){
  const task=queueTasks().find(x=>x.task_id===id);
  if(!task||!canEditTask(task))throw Error("此任務目前無法編輯（執行中的任務需有可取消的影片 Run）");
- editorTaskId=id;editorParsedCatalog=null;
+ const session=++editorSession;editorTaskId=id;editorParsedCatalog=null;
  text($("edit-catalog-status"),"尚未載入完整目錄；可先編輯文字欄位，或載入完整目錄視覺化選章。");
  text($("edit-book-url"),task.catalog_url);$("edit-name").value=task.book_title||"";$("edit-start").value=task.start_chapter||1;$("edit-end").value=task.end_chapter||10;
  $("edit-excluded").value=(task.excluded_chapters||[]).join(",");$("edit-renumber").checked=!!task.renumber_selected;$("edit-publish").value=formatPublish(task.publish_at);
@@ -464,17 +464,18 @@ function openEditor(id){
  editCleanerInitial=(task.ad_review?.remove_patterns||task.profile_snapshot?.cleaner_remove_patterns||[]).join("\n");
  $("edit-cleaner").value=editCleanerInitial;
  $("edit-dialog").showModal();
- void loadCurrentBookCleaner(task).catch(e=>{
+ void loadCurrentBookCleaner(task,session).catch(e=>{
+  if(editorSession!==session||editorTaskId!==id||!$("edit-dialog").open)return;
   text($("edit-cleaner-status"),"無法讀取最新書籍設定；保留佇列內的原設定。"+e.message);
  });
 }
-async function loadCurrentBookCleaner(task){
+async function loadCurrentBookCleaner(task,session){
  const selected=task.task_id,previous=$("edit-cleaner").value;
  text($("edit-cleaner-status"),"正在比對目前雲端儲存的清理設定…");
  const file=await request("/contents/audiobook-book-profiles.json?ref="+QUEUE_BRANCH);
  const data=JSON.parse(fromB64(file.content));
  const profile=Object.values(data.books||{}).find(p=>p.catalog_url===task.catalog_url);
- if(editorTaskId!==selected||!$("edit-dialog").open||$("edit-cleaner").value!==previous)return;
+ if(editorSession!==session||editorTaskId!==selected||!$("edit-dialog").open||$("edit-cleaner").value!==previous)return;
  editCleanerInitial=(Array.isArray(profile?.cleaner_remove_patterns)?profile.cleaner_remove_patterns:
   (task.ad_review?.remove_patterns||task.profile_snapshot?.cleaner_remove_patterns||[])).join("\n");
  $("edit-cleaner").value=editCleanerInitial;
