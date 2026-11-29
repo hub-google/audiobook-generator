@@ -132,7 +132,12 @@
   const keys=chapterKeys();if(!keys.length)return;
   $("review-chapter").value=keys[pos<0?keys.length-1:pos];renderText();
  }
- async function loadReport(file){
+ function reviewGuard(){
+  const selected=taskId,generation=reviewLoadGeneration;
+  return ()=>taskId===selected&&generation===reviewLoadGeneration&&$("review-dialog").open;
+ }
+ async function loadReport(file,valid=reviewGuard()){
+  if(!valid())return;
   if(!file)return;
   if(file.size>80_000_000)throw Error("報告超過 80MB，請使用較小的審核分片");
   let payload;
@@ -142,6 +147,7 @@
    if(entries.length!==1)throw Error("請選取只含此書單一 ad-candidates 報告的 ZIP");
    payload=JSON.parse(new TextDecoder().decode(await decodeEntry(entries[0])));
   }
+  if(!valid())return;
   if(payload.artifact_role!=="ad_review_candidates"||payload.task_id!==taskId)
    throw Error("TXT Artifact 任務 ID 不一致，拒絕套用其他小說資料");
   report=payload;state.candidateChoices.clear();state.chapters=payload.chapter_texts||{};
@@ -168,7 +174,8 @@
   const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
   return [...hash].map(b=>b.toString(16).padStart(2,"0")).join("");
  }
- async function loadCover(file){
+ async function loadCover(file,valid=reviewGuard()){
+  if(!valid())return;
   if(!file)return;
   if(file.size>80_000_000)throw Error("封面資料過大");
   const selectedTask=taskId,entries=rawEntries(await file.arrayBuffer());
@@ -184,7 +191,7 @@
      await sha256Hex(imageBytes)!==m.cover_sha256||
      await sha256Hex(promptBytes)!==m.prompt_sha256)
    throw Error("封面或 Prompt 的 SHA-256 驗證失敗，拒絕套用不同版本資料");
-  if(taskId!==selectedTask||!$("review-dialog").open)return;
+  if(!valid())return;
   const info=JSON.parse(new TextDecoder().decode(promptBytes));
   state.prompt=String(info.prompt||info.brief?.prompt||"");
   text($("review-cover-prompt"),state.prompt||"尚無 Prompt");
@@ -197,24 +204,27 @@
   text($("review-cover-status"),"已核對封面任務 "+selectedTask+" 與兩份 SHA-256 指紋");
   const task=[...queueTasks(),...(queue?.completed||[])].find(t=>t.task_id===selectedTask);$("gui-replace-cover").disabled=task?.workflow_phase!=="preflight";
  }
- async function loadReviewFiles(files){
+ async function loadReviewFiles(files,valid=reviewGuard()){
+  if(!valid())return;
   const pending=Array.from(files||[]);
   if(!pending.length)return;
   if(pending.length>6)throw Error("一次最多可匯入 6 個檔案");
   let txt=0,cover=0;
   for(const file of pending){
+   if(!valid())return;
    if(!/\.(?:zip|json)$/i.test(file.name))throw Error("只接受 TXT JSON 或封面／TXT ZIP");
    if(file.size>80_000_000)throw Error("審核檔案超過 80 MB");
    if(file.name.toLowerCase().endsWith(".json")){
-    await loadReport(file);txt++;continue;
+    await loadReport(file,valid);txt++;continue;
    }
    const entries=rawEntries(await file.arrayBuffer());
    const hasTxt=entries.some(e=>e.name.split("/").pop().startsWith("ad-candidates-"));
    const hasCover=entries.some(e=>e.name.split("/").pop()==="cover-preflight-manifest.json");
    if(!hasTxt&&!hasCover)throw Error("ZIP 沒有 TXT 或封面審核內容");
-   if(hasTxt){await loadReport(file);txt++;}
-   if(hasCover){await loadCover(file);cover++;}
+   if(hasTxt){await loadReport(file,valid);txt++;}
+   if(hasCover){await loadCover(file,valid);cover++;}
   }
+  if(!valid())return;
   notice("已載入 TXT "+txt+" 份、封面 "+cover+" 份；請檢查 Raw/Clean 與封面內容。");
  }
  window.audioReviewCoverEvidence=function(){
@@ -254,6 +264,7 @@
    if(!kinds.length)throw Error("目前沒有可讀取的 TXT 或封面 Run，請同步雲端佇列後再試");
    text(indicator,"正在由雲端讀取本書已完成的 TXT／封面審核資料…");
    const requestIds=await Promise.all(kinds.map(k=>window.audioRequestArtifact(selected,k==="cover"?task.cover_run_id:task.scrape_run_id,k)));
+   if(!valid())return;
    if(requestIds.some(x=>!x))throw Error("雲端檔案請求未成功排入");
    text(indicator,"正在取得本次實際審核資料…");
    const loadOne=async(requestId,kind)=>{
@@ -264,7 +275,8 @@
     const blob=await window.audioCombineAssetBlobs(assets);
     if(!valid())return;
     const file=new File([blob],grouped[0].name,{type:"application/zip"});
-    await loadReviewFiles([file]);
+    await loadReviewFiles([file],valid);
+    if(!valid())return;
     text(indicator,kind+" 已通過檔案格式驗證。");
    };
    const results=await Promise.allSettled(kinds.map((k,i)=>loadOne(requestIds[i],k==="scrape"?"TXT":"封面")));
@@ -291,9 +303,10 @@
   original(id);
   // Desktop GUI also reads the latest cloud Profile, not only the task snapshot.
   const initialPatterns=$("review-patterns").value;
+  const profileValid=reviewGuard();
   if(typeof window.audioReadBookCleaner==="function"){
    void window.audioReadBookCleaner(t).then(saved=>{
-    if(taskId!==id||!$("review-dialog").open||$("review-patterns").value!==initialPatterns)return;
+    if(!profileValid()||$("review-patterns").value!==initialPatterns)return;
     setPatterns(saved);
    }).catch(()=>{/* Keep the task snapshot if the Profile temporarily cannot be read. */});
   }
@@ -321,6 +334,7 @@
  function setTextTab(tab){$("gui-candidate-pane").classList.toggle("hidden",mode==="text"&&tab!=="candidates");$("gui-raw-pane").classList.toggle("hidden",mode==="text"&&tab!=="raw");$("gui-text-candidates-tab").setAttribute("aria-pressed",String(tab==="candidates"));$("gui-text-raw-tab").setAttribute("aria-pressed",String(tab==="raw"));}
  function setCoverTab(tab){$("gui-cover-analysis-panel").classList.toggle("hidden",tab!=="analysis");$("gui-cover-prompt-panel").classList.toggle("hidden",tab!=="prompt");$("gui-cover-analysis-tab").setAttribute("aria-pressed",String(tab==="analysis"));$("gui-cover-prompt-tab").setAttribute("aria-pressed",String(tab==="prompt"));}
  document.addEventListener("DOMContentLoaded",()=>{
+  $("review-dialog").addEventListener("close",()=>{if(!$("review-dialog").open)reviewLoadGeneration++;});
   $("gui-text-candidates-tab").addEventListener("click",()=>setTextTab("candidates"));$("gui-text-raw-tab").addEventListener("click",()=>setTextTab("raw"));
   $("gui-cover-analysis-tab").addEventListener("click",()=>setCoverTab("analysis"));$("gui-cover-prompt-tab").addEventListener("click",()=>setCoverTab("prompt"));
   $("gui-replace-cover").addEventListener("click",()=>{try{window.openManualCover(taskId);}catch(e){notice(e.message,"error");}});
