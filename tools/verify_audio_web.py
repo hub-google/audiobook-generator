@@ -129,6 +129,9 @@ def main():
             assert desktop.locator("#audio-auth-dialog").count()==0
             assert desktop.evaluate("typeof window.audioAuth")=="undefined"
             assert desktop.locator("#connection-pill").count() == 1
+            assert desktop.evaluate("formatPublish('2026-12-01T10:00:00Z')") == "2026-12-01T18:00"
+            assert desktop.evaluate("publishValue('2026-12-01T18:00')") == "2026-12-01T18:00:00+08:00"
+            assert desktop.evaluate("() => {try{publishValue('2026-02-30T18:00');return false;}catch{return true;}}") is True
             desktop.screenshot(path=str(OUTPUT / "audio-dashboard-desktop.png"), full_page=True)
             desktop.locator("#queue-body tr").first.get_by_role("button", name="進度").wait_for()
             assert desktop.locator("#queue-body tr").first.get_by_role("button", name="進度").is_enabled()
@@ -491,11 +494,14 @@ def main():
             assert "本段為測試廣告" in desktop.locator("#review-raw").inner_text()
             desktop.locator("#review-patterns").fill("本段為測試廣告")
             assert "本段為測試廣告" not in desktop.locator("#review-clean").inner_text()
-            desktop.evaluate("window.prompt=()=> '修訂廣告內容'")
             desktop.locator("#review-candidates tbody tr").first.locator("td").nth(2).click()
             assert "影響章節：1" in desktop.locator("#gui-review-context").inner_text()
             assert "本段為測試廣告。接下來是故事。" in desktop.locator("#gui-review-context").inner_text()
             desktop.locator("#gui-edit-selected").click()
+            assert desktop.locator("#review-edit-panel").is_visible()
+            desktop.locator("#review-edit-value").fill("修訂廣告內容")
+            desktop.locator("#review-edit-save").click()
+            assert not desktop.locator("#review-edit-panel").is_visible()
             assert desktop.locator("#review-patterns").input_value() == "修訂廣告內容"
             assert desktop.locator("#review-candidates tbody tr").first.get_by_text("修訂廣告內容").count() == 1
             desktop.locator("#review-manual-pattern").fill("另外手動刪除")
@@ -505,6 +511,9 @@ def main():
             desktop.locator("#review-form button[type=submit]").click()
             desktop.locator("#review-dialog").wait_for(state="hidden")
             desktop.wait_for_function("window.__webCommands.includes('review')",timeout=15000)
+            desktop.locator("#queue-body tr").first.get_by_role("button", name="成品下載").click()
+            desktop.wait_for_function("window.__webCommands.includes('export_artifacts')",timeout=15000)
+            assert not desktop.locator("#progress-dialog").is_visible(), "成品下載不得誤開查看進度"
             desktop.locator("#queue-body tr").first.get_by_role("button", name="進度").click()
             assert desktop.locator("#progress-dialog").is_visible()
             assert "原創測試小說" in desktop.locator("#progress-detail").inner_text()

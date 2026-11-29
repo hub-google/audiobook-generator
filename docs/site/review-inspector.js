@@ -1,6 +1,6 @@
 "use strict";
 (function(){
- let report=null, taskId=null, coverUrl=null, bookTitle="",coverEvidence=null, mode="combined",sortKey="",sortDescending=false,lastSelected=null;
+ let report=null, taskId=null, coverUrl=null, bookTitle="",coverEvidence=null, mode="combined",sortKey="",sortDescending=false,lastSelected=null,editingCandidateId=null;
  const selectedCandidates=new Set();
  const state={candidateChoices:new Map(),chapters:{},prompt:""};
  function editedCandidates(){
@@ -65,7 +65,33 @@
   for(const c of rows){if(action==="remove")names.add(c.text);else if(action==="keep")names.delete(c.text);else if(action==="invert"){if(names.has(c.text))names.delete(c.text);else names.add(c.text);}else if(action==="delete"){if(!c.manual)state.candidateChoices.set(c.original_text,null);names.delete(c.text);selectedCandidates.delete(c.original_text);}}
   setPatterns([...names]);
  }
- function editCandidate(c){if(!c)return;const next=prompt("要比對並刪除的文字：",c.text);if(next===null)return;const trimmed=next.trim();if(!trimmed||trimmed.length>10000){notice("候選文字不可空白或超過 10000 字","error");return;}const names=new Set(patterns()),wasRemoved=names.delete(c.text);if(wasRemoved)names.add(trimmed);if(!c.manual){if(trimmed===c.original_text)state.candidateChoices.delete(c.original_text);else state.candidateChoices.set(c.original_text,trimmed);}setPatterns([...names]);}
+ function editCandidate(c){
+  if(!c)return;
+  editingCandidateId=c.original_text;
+  $("review-edit-value").value=c.text;
+  $("review-edit-panel").classList.remove("hidden");
+  $("review-edit-value").focus();
+ }
+ function closeCandidateEditor(){
+  editingCandidateId=null;
+  $("review-edit-panel").classList.add("hidden");
+  $("review-edit-value").value="";
+ }
+ function saveCandidateEditor(){
+  if(editingCandidateId===null)return;
+  const c=editedCandidates().find(row=>row.original_text===editingCandidateId);
+  if(!c){closeCandidateEditor();notice("候選詞句已變更，請重新選擇","error");return;}
+  const next=$("review-edit-value").value.trim();
+  if(!next||next.length>10000){notice("候選文字不可空白或超過 10000 字","error");return;}
+  const names=new Set(patterns()),wasRemoved=names.delete(c.text);
+  if(wasRemoved)names.add(next);
+  if(!c.manual){
+   if(next===c.original_text)state.candidateChoices.delete(c.original_text);
+   else state.candidateChoices.set(c.original_text,next);
+  }
+  closeCandidateEditor();
+  setPatterns([...names]);
+ }
  function renderCandidates(){
   const target=$("review-candidates");target.replaceChildren();
   const visible=candidatesVisible(),all=editedCandidates(),removed=all.filter(c=>patterns().includes(c.text)).length;
@@ -258,6 +284,7 @@
   if(!t||kind==="combined"&&t.status!=="waiting_review")throw Error("小說尚未進入審核");
   // Show the real GUI panel even if its source files are not ready yet.
   mode=kind;selectedCandidates.clear();lastSelected=null;sortKey="";sortDescending=false;reviewLoadGeneration++;
+  closeCandidateEditor();
   taskId=id;bookTitle=t.book_title||"";report=null;coverEvidence=null;
   state.candidateChoices.clear();
   state.chapters={};state.prompt="";
@@ -299,6 +326,8 @@
   $("gui-replace-cover").addEventListener("click",()=>{try{window.openManualCover(taskId);}catch(e){notice(e.message,"error");}});
   for(const [id,action] of [["gui-remove-selected","remove"],["gui-keep-selected","keep"],["gui-invert-selected","invert"],["gui-delete-selected","delete"]])$(id).addEventListener("click",()=>modifySelected(action));
   $("gui-edit-selected").addEventListener("click",()=>{const rows=selectedRows();if(rows.length!==1){notice("請先選取一筆候選","error");return;}editCandidate(rows[0]);});
+  $("review-edit-save").addEventListener("click",saveCandidateEditor);
+  $("review-edit-cancel").addEventListener("click",closeCandidateEditor);
   $("review-candidates").addEventListener("keydown",e=>{if(e.target.closest("input,button,th"))return;if(e.key===" "||e.key==="Delete"){e.preventDefault();modifySelected(e.key==="Delete"?"keep":"invert");}});
   $("gui-confirm-text").addEventListener("click",async()=>{try{const evidence=window.audioReviewEvidence();const button=$("gui-confirm-text");button.disabled=true;const id=await window.audioIssueAction("review",{task_id:taskId,confirm_only:true,remove_patterns:patterns(),candidate_overrides:window.audioReviewCandidateEdits(),evidence},"確認文字清理設定");if(id){$("review-dialog").close();}else button.disabled=false;}catch(e){notice(e.message,"error");$("gui-confirm-text").disabled=false;}});
   $("review-auto-load").addEventListener("click",()=>loadCloudReview().catch(e=>notice(e.message,"error")));

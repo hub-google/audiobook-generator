@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>AUDIO · 有聲小說製作平台</title>
-<link rel="stylesheet" href="./style.css?v=20261128-audio-partial-review-h01-h22-log02">
+<link rel="stylesheet" href="./style.css?v=20261129-audio-real-actions-batch-01">
 </head>
 <body>
 <div class="layout">
@@ -292,6 +292,9 @@
 <button type="button" class="secondary" id="review-invert-visible">反選</button>
 </div>
 <p id="gui-review-count" class="muted"></p><div class="gui-candidate-layout"><div class="gui-candidate-scroll" id="review-candidates" aria-label="廣告候選詞" tabindex="0"></div><div class="gui-context"><strong>選定詞句的判定與原文上下文</strong><pre id="gui-review-context">請選取候選詞句。</pre></div></div><div class="review-actions" id="gui-selected-actions"><button type="button" class="secondary" id="gui-remove-selected">設為去除</button><button type="button" class="secondary" id="gui-keep-selected">設為保留</button><button type="button" class="secondary" id="gui-invert-selected">反選選取</button><button type="button" class="secondary" id="gui-edit-selected">編輯詞句</button><button type="button" class="secondary" id="gui-delete-selected">從名單移除</button></div>
+<div id="review-edit-panel" class="review-edit-panel hidden" role="group" aria-label="編輯候選詞句">
+<label>編輯要比對及刪除的詞句<textarea id="review-edit-value" rows="3" maxlength="10000"></textarea></label>
+<div class="review-actions"><button type="button" id="review-edit-save">確認修改</button><button type="button" id="review-edit-cancel" class="secondary">取消修改</button></div></div>
 <div class="review-controls"><input id="review-manual-pattern" placeholder="手動新增要刪除的字詞">
 <button id="review-add-manual" type="button" class="secondary">新增刪除文字</button></div>
 <label>正文清理字詞（每行一項）<textarea id="review-patterns" rows="5" placeholder="由候選詞勾選或手動輸入固定字詞"></textarea></label>
@@ -316,5 +319,5 @@
 <footer>資料由 GitHub API 即時讀取；GitHub Pages 不會在瀏覽器執行 Python、TTS 或影片轉檔。</footer>
 </main>
 </div>
-<script src="./app.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./bridge.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./novel-search.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./cleaner-parity.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./review-inspector.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./manual-cover.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./batch-cover.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./external-info.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./draft-cover-info.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script><script src="./cloud-log.js?v=20261128-audio-partial-review-h01-h22-log02" defer></script>
+<script src="./app.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./bridge.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./novel-search.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./cleaner-parity.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./review-inspector.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./manual-cover.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./batch-cover.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./external-info.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./draft-cover-info.js?v=20261129-audio-real-actions-batch-01" defer></script><script src="./cloud-log.js?v=20261129-audio-real-actions-batch-01" defer></script>
 </body></html>

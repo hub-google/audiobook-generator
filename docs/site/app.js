@@ -94,8 +94,7 @@ function buildTaskRow(task,index){
  col([["TXT",task.scrape_run_id],["封面",task.cover_run_id],["後製",task.processing_run_id||task.run_id]].filter(x=>x[1]).map(x=>x.join(" ")).join(" / ")||"—");
  const controls=col(""),div=document.createElement("div");div.className="actions";controls.append(div);
  div.append(makeBtn("進度",showProgress,task.task_id,false,false));
- div.append(makeBtn("成品下載",showProgress,task.task_id,false,false));
- div.append(makeBtn("整包下載",window.exportArtifacts,task.task_id,false,false));
+ div.append(makeBtn("成品下載",window.exportArtifacts,task.task_id));
  if(["queued","paused","waiting_review","preparing_assets","needs_attention"].includes(task.status))div.append(makeBtn("手動封面",window.openManualCover,task.task_id));
  if(live(task))div.append(makeBtn("取消本次 Run",window.cancelRunningTask,task.task_id));
  if(task.scrape_run_id&&task.stages?.scrape?.status==="completed")div.append(makeBtn("文字清理／關鍵字審核",id=>window.openReview(id,"text"),task.task_id));
@@ -187,7 +186,7 @@ let guiVerification=new Map();
  checkbox.setAttribute("aria-label","選取已完成 "+(t.book_title||"小說"));
  checkbox.addEventListener("change",()=>{if(checkbox.checked){selectedCompleted.add(t.task_id);selectedPending.clear();}else selectedCompleted.delete(t.task_id);updateBatchStatus();});
  row.addEventListener("click",e=>{if(e.target.closest("button,input,a"))return;selectedPending.clear();if(!e.ctrlKey&&!e.metaKey)selectedCompleted.clear();if((e.ctrlKey||e.metaKey)&&selectedCompleted.has(t.task_id))selectedCompleted.delete(t.task_id);else selectedCompleted.add(t.task_id);updateBatchStatus();});row.addEventListener("dblclick",e=>{if(!e.target.closest("button,input,a"))showProgress(t.task_id);});
- const pos=col("");pos.append(checkbox,document.createTextNode(" "+(t.position??index+1)));col(t.book_title||"未知小說");col((t.start_chapter||1)+"–"+(t.end_chapter||"全部"));col(t.duplicate_chapter_count??"—");const status=col(statusName(t.status));const stamp=document.createElement("small");stamp.textContent=dateLabel(t.completed_at||t.updated_at);status.append(stamp);const verified=col("—");verified.dataset.guiVerify=t.task_id;col((t.hf_progress?.completed??0)+"/"+(t.hf_progress?.total??0));col((t.youtube_progress?.completed??0)+"/"+(t.youtube_progress?.total??0));col([["TXT",t.scrape_run_id],["封面",t.cover_run_id],["後製",t.processing_run_id||t.run_id]].filter(x=>x[1]).map(x=>x.join(" ")).join(" / ")||"—");const actions=document.createElement("div");actions.className="actions";actions.append(makeBtn("成品下載",showProgress,t.task_id),makeBtn("整包下載",window.exportArtifacts,t.task_id),makeBtn("移回佇列",window.restoreCompleted,t.task_id));col("").append(actions);list.append(row);});
+ const pos=col("");pos.append(checkbox,document.createTextNode(" "+(t.position??index+1)));col(t.book_title||"未知小說");col((t.start_chapter||1)+"–"+(t.end_chapter||"全部"));col(t.duplicate_chapter_count??"—");const status=col(statusName(t.status));const stamp=document.createElement("small");stamp.textContent=dateLabel(t.completed_at||t.updated_at);status.append(stamp);const verified=col("—");verified.dataset.guiVerify=t.task_id;col((t.hf_progress?.completed??0)+"/"+(t.hf_progress?.total??0));col((t.youtube_progress?.completed??0)+"/"+(t.youtube_progress?.total??0));col([["TXT",t.scrape_run_id],["封面",t.cover_run_id],["後製",t.processing_run_id||t.run_id]].filter(x=>x[1]).map(x=>x.join(" ")).join(" / ")||"—");const actions=document.createElement("div");actions.className="actions";actions.append(makeBtn("成品下載",window.exportArtifacts,t.task_id),makeBtn("移回佇列",window.restoreCompleted,t.task_id));col("").append(actions);list.append(row);});
  renderGuiVerification();updateBatchStatus();
 }
 async function refresh(){
@@ -415,8 +414,26 @@ function readOrder(value,start,end,excluded){
  return nums;
 }
 function formatOverrides(overrides){return Object.entries(overrides||{}).map(([k,v])=>k+" | "+v).join("\n");}
-function formatPublish(v){return v?String(v).slice(0,16):"";}
-function publishValue(v){return v?v+":00+08:00":null;}
+function formatPublish(v){
+ if(!v)return "";
+ const raw=String(v).trim();
+ if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw))return raw;
+ const date=new Date(raw);
+ if(!Number.isFinite(date.getTime()))return "";
+ const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{
+  timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",hour12:false,hourCycle:"h23"
+ }).formatToParts(date).filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));
+ return parts.year+"-"+parts.month+"-"+parts.day+"T"+parts.hour+":"+parts.minute;
+}
+function publishValue(v){
+ if(!v)return null;
+ if(!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(v))
+  throw Error("排定公開日期／時間格式錯誤");
+ const iso=v+":00+08:00";
+ if(formatPublish(iso)!==v)throw Error("排定公開日期無效");
+ return iso;
+}
 function naturalChapterOrder(task){
  const order=task.chapter_order||[];
  if(!order.length)return true;
@@ -458,11 +475,12 @@ async function loadCurrentBookCleaner(task){
  const data=JSON.parse(fromB64(file.content));
  const profile=Object.values(data.books||{}).find(p=>p.catalog_url===task.catalog_url);
  if(editorTaskId!==selected||!$("edit-dialog").open||$("edit-cleaner").value!==previous)return;
- editCleanerInitial=(profile?.cleaner_remove_patterns||[]).join("\n");
+ editCleanerInitial=(Array.isArray(profile?.cleaner_remove_patterns)?profile.cleaner_remove_patterns:
+  (task.ad_review?.remove_patterns||task.profile_snapshot?.cleaner_remove_patterns||[])).join("\n");
  $("edit-cleaner").value=editCleanerInitial;
  text($("edit-cleaner-status"),profile?
   "已載入此書最新雲端清理設定；修改後隨任務儲存。":
-  "此書尚未有清理設定；如有需要可新增。");
+  "尚未找到獨立 Profile；保留此任務原有清理設定，避免清空已儲存字詞。");
 }
 // The original GUI loads the current per-book Profile before showing candidates.
 window.audioReadBookCleaner=async function(task){

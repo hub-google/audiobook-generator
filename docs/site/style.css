@@ -163,3 +163,9 @@
 .gui-review-status-bar span{font-size:13px;color:#344563;white-space:pre-line;min-width:0}
 .gui-review-status-bar button{flex-shrink:0}
 @media(max-width:680px){.gui-review-status-bar{align-items:flex-start;flex-direction:column}}
+
+/* Candidate editing stays in AUDIO instead of a browser prompt popup. */
+.review-edit-panel{margin:12px 0;padding:12px;border:1px solid #dbe3ee;border-radius:10px;background:#f6f9fc}
+.review-edit-panel label{display:block;font-size:13px}
+.review-edit-panel textarea{width:100%;min-height:72px;margin-top:6px}
+.review-edit-panel .review-actions{justify-content:flex-end}

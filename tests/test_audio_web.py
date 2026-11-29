@@ -201,10 +201,32 @@ def test_artifact_download_links_use_github_native_pages():
     html=(ROOT/"docs/site/index.html").read_text(encoding="utf-8")
     js=(ROOT/"docs/site/app.js").read_text(encoding="utf-8")
     assert 'id="progress-artifacts"' in html
-    assert 'makeBtn("成品下載",showProgress' in js
+    assert 'makeBtn("成品下載",window.exportArtifacts' in js
     assert "window.audioRequestArtifact(task.task_id,runId" in js
     assert 'button.textContent="在 AUDIO 取得 "' in js
     assert 'link.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId)+"/artifacts/' not in js
+
+
+def test_inline_candidate_editor_replaces_browser_prompt():
+    html=(ROOT/"docs/site/index.html").read_text(encoding="utf-8")
+    js=(ROOT/"docs/site/review-inspector.js").read_text(encoding="utf-8")
+    for field in ("review-edit-panel","review-edit-value","review-edit-save","review-edit-cancel"):
+        assert f'id="{field}"' in html
+    assert "function saveCandidateEditor()" in js
+    assert 'prompt("要比對並刪除的文字' not in js
+
+
+def test_publish_at_respects_stored_timezone():
+    js=(ROOT/"docs/site/app.js").read_text(encoding="utf-8")
+    assert 'timeZone:"Asia/Taipei"' in js
+    assert "if(formatPublish(iso)!==v)" in js
+    assert 'String(v).slice(0,16)' not in js
+
+
+def test_download_is_not_miswired_to_progress():
+    js=(ROOT/"docs/site/app.js").read_text(encoding="utf-8")
+    assert 'makeBtn("成品下載",showProgress' not in js
+    assert 'makeBtn("成品下載",window.exportArtifacts' in js
 
 
 def test_click_handlers_explicitly_bind_new_tokenless_issue_bridge():
@@ -265,7 +287,7 @@ def test_one_click_bulk_download_requests_github_artifact_export():
     workflow=(ROOT/".github/workflows/audio-export-artifacts.yml").read_text(encoding="utf-8")
     for id in ("batch-export","batch-export-completed"):
         assert f'id="{id}"' in html
-    assert 'makeBtn("整包下載",window.exportArtifacts' in app
+    assert 'makeBtn("成品下載",window.exportArtifacts' in app
     assert 'window.exportArtifacts=async function' in bridge
     assert 'multi("export_artifacts"' in bridge
     assert "secrets.GITHUB_TOKEN" in workflow

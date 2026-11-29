@@ -292,7 +292,7 @@
  });
  window.exportArtifacts=async function(taskId){
   if(!taskId)throw Error("請先選擇小說");
-  send("export_artifacts",{task_ids:[taskId]},"整包下載小說成品");
+  return await send("export_artifacts",{task_ids:[taskId]},"下載小說成品");
  };
 
  function selectedActive(){
