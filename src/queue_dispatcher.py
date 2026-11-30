@@ -18,10 +18,10 @@ from zoneinfo import ZoneInfo
 import requests
 
 try:
-    from .cloud_queue import BLOCKING_STATES, GitHubQueueStore, QueueConflict, current_task, format_chapter_label, next_task, settle_interrupted_task, task_id_from_run_name, update_task, touch
+    from .cloud_queue import BLOCKING_STATES, GitHubQueueStore, QueueConflict, current_task, format_chapter_label, next_task, settle_interrupted_task, task_id_from_run_name, update_task, touch, empty_stage_state, utc_now
     from .book_profiles import GitHubBookProfileStore, get_book_profile, profile_snapshot
 except ImportError:
-    from cloud_queue import BLOCKING_STATES, GitHubQueueStore, QueueConflict, current_task, format_chapter_label, next_task, settle_interrupted_task, task_id_from_run_name, update_task, touch
+    from cloud_queue import BLOCKING_STATES, GitHubQueueStore, QueueConflict, current_task, format_chapter_label, next_task, settle_interrupted_task, task_id_from_run_name, update_task, touch, empty_stage_state, utc_now
     from book_profiles import GitHubBookProfileStore, get_book_profile, profile_snapshot
 
 
@@ -443,6 +443,40 @@ class Dispatcher:
                         task["run_conclusion"] = scrape_conclusion
                         task["run_completed_at"] = scrape_completed
                         changed = True
+                # A saved manual cover supersedes the previous AI cover attempt.
+                # Keep the completed TXT artifact and let the normal dispatcher
+                # create a new, verified cover-only preflight from the latest profile.
+                if (scrape.get("status") == "completed"
+                        and task.get("status") != "canceling"):
+                    profiles, _ = self.profile_store.load()
+                    _, latest_profile = get_book_profile(
+                        profiles, task.get("catalog_url") or "", task.get("book_title") or "",
+                    )
+                    manual = latest_profile.get("manual_cover") or {}
+                    previous_manual = (task.get("profile_snapshot") or {}).get("manual_cover") or {}
+                    if (manual.get("source") == "manual_upload"
+                            and manual.get("sha256")
+                            and manual.get("sha256") != previous_manual.get("sha256")):
+                        if cover_run and cover_run.get("status") != "completed":
+                            # Cancel only the superseded cover; never cancel TXT.
+                            if task.get("reason") != "manual_cover_replacement_pending":
+                                self.request("POST", f"/actions/runs/{int(cover_run['id'])}/force-cancel")
+                                task["reason"] = "manual_cover_replacement_pending"
+                                changed = True
+                            continue
+                        if not cover_run and cover.get("status") in {"running", "dispatching"}:
+                            # Wait for the reserved Run ID to be discovered.
+                            continue
+                        stages["cover"] = empty_stage_state()
+                        task.update({
+                            "status": "queued", "cover_run_id": None,
+                            "run_id": None, "run_conclusion": None, "run_completed_at": None,
+                            "reason": None, "retry_at": None, "retry_requested_at": utc_now(),
+                            "ad_review": {"status": "pending"},
+                            "execution_generation": int(task.get("execution_generation") or 1) + 1,
+                        })
+                        changed = True
+                        continue
                 statuses = {scrape.get("status"), cover.get("status")}
                 if task.get("status") == "canceling":
                     # A user may cancel during the short window before GitHub
