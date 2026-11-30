@@ -145,6 +145,29 @@ def finished_preflight_is_stale(scrape_run, cover_run, *, now=None):
     return True
 
 
+def preflight_failure_reason(task, scrape_run, cover_run):
+    """Retain the actual failure diagnosis rather than replacing it with an age-only alert.
+
+    The diagnosis must match the observed Run ID.  A previous book generation's
+    error must never be applied to a newly dispatched Run.
+    """
+    stages = task.get("stages") or {}
+    failures = []
+    for key, label, run in (("scrape", "TXT", scrape_run), ("cover", "封面", cover_run)):
+        if not run or run.get("conclusion") == "success":
+            continue
+        stage = stages.get(key) or {}
+        run_id = str(run.get("id") or "")
+        detail = str(stage.get("failure_detail") or "").strip()
+        if detail and run_id and str(stage.get("run_id") or "") == run_id:
+            failures.append(f"{label}（Run {run_id}）：{detail[:300]}")
+        elif run_id:
+            failures.append(f"{label}（Run {run_id}）：{run.get('conclusion') or '未完成'}")
+        else:
+            failures.append(label)
+    return "前置處理失敗：" + "；".join(failures) if failures else None
+
+
 class Dispatcher:
     def __init__(self, repo, token, branch="automation-state", force=False,
                  trigger_run_id=None, trigger_workflow_name="",
@@ -428,9 +451,9 @@ class Dispatcher:
                     )
                     new_status, reason = ("canceling" if cancel_pending else "stopped"), "user_cancelled"
                 elif finished_preflight_is_stale(scrape_run, cover_run):
-                    failures = [name for name, run in (("TXT", scrape_run), ("封面", cover_run))
-                                if run.get("conclusion") != "success"]
-                    new_status, reason = "needs_attention", "preflight_stale_24h:" + ",".join(failures)
+                    new_status, reason = "needs_attention", preflight_failure_reason(
+                        task, scrape_run, cover_run,
+                    )
                 elif scrape.get("status") == "failed" and scrape_run:
                     # The dedicated scrape-rerun controller owns native
                     # rerun-failed-jobs calls. This dispatcher only reconciles
