@@ -612,6 +612,15 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: shared-config
+      - name: 恢復本次 Run 已完成的 TXT 章節
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "${{ github.run_id }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "scrape-raw-${{ inputs.queue_task_id }}-worker-${{ matrix.worker_id }}" \
+            --dir Workspace || echo "No prior validated partial TXT artifact; will fetch only missing chapters."
       - name: Download planner-validated partial worker checkpoint
         uses: actions/download-artifact@v7
         with:
@@ -636,11 +645,13 @@ jobs:
           RAW_DIR=$(find Workspace -type d -name RawText -print -quit)
           python src/ad_review_report.py --raw-dir "$RAW_DIR" --output "Workspace/AdReview/ad-candidates-worker-${{ matrix.worker_id }}.json" --task-id "${{ inputs.queue_task_id }}" --worker-id "${{ matrix.worker_id }}"
       - name: Upload RawText Checkpoint
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: scrape-raw-${{ inputs.queue_task_id }}-worker-${{ matrix.worker_id }}
           path: Workspace/
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 30
 
   # A workflow cannot rerun itself while it is still in progress.  Dispatch a
