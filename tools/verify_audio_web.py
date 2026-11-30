@@ -112,6 +112,12 @@ def main():
                 route.fulfill(status=status, content_type="application/json",
                               body=json.dumps(result, ensure_ascii=False))
             desktop.route("https://api.github.com/**", github_mock)
+            # Initial queue load must use the public raw JSON without a REST API quota.
+            desktop.route("https://raw.githubusercontent.com/**/audiobook-queue.json**",
+                lambda route: route.fulfill(
+                    status=200, content_type="application/json",
+                    headers={"Access-Control-Allow-Origin": "*"},
+                    body=json.dumps(state, ensure_ascii=False)))
             desktop.route("**/full-novels.json", lambda route: route.fulfill(
                 status=200, content_type="application/json",
                 body=json.dumps({"novels":[
