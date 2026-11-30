@@ -593,7 +593,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 17
+      # Respect source_max_parallel from the validated catalog; previously
+      # ignored this value and launched 17 scrapers even for rate-limited sites.
+      max-parallel: ${{ fromJSON(needs.setup.outputs.source_max_parallel || '1') }}
       matrix: ${{ fromJSON(needs.resume_planner.outputs.worker_matrix) }}
     steps:
       - uses: actions/checkout@v5
