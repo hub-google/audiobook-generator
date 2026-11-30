@@ -81,6 +81,11 @@ def manual_cover(data, issue_number, token):
         ),
         f"AUDIO manual cover web command #{issue_number}",
     )
+    try:
+        edge("DELETE", "/cover?key=" + quote(key, safe=""))
+        print("[AUDIO STORAGE] Temporary manual cover removed after GitHub commit")
+    except Exception as error:
+        print("[AUDIO STORAGE] Cover cleanup could not complete: " + type(error).__name__)
     return "手動封面已寫入小說設定"
 
 
@@ -180,6 +185,11 @@ def manual_cover_prequeue(row, token):
         lambda profiles: update_book_profile(profiles,url,title,manual_cover=record),
         "AUDIO prequeue manual cover for "+title[:70],
     )
+    try:
+        edge("DELETE", "/cover?key=" + quote(key, safe=""))
+        print("[AUDIO STORAGE] Temporary prequeue cover removed after GitHub commit")
+    except Exception as error:
+        print("[AUDIO STORAGE] Cover cleanup could not complete: " + type(error).__name__)
     return "已為《"+title+"》儲存封面；新增小說後會自動沿用"
 
 
@@ -283,6 +293,12 @@ def _step_summary(line):
 
 def main():
     token = os.environ["GITHUB_TOKEN"]
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        try:
+            cleanup=edge("POST", "/cleanup_duplicates", payload={})
+            print(f"[AUDIO STORAGE] Removed {cleanup.get('removed',0)} orphaned duplicate Artifact copies from SU")
+        except Exception as error:
+            print("[AUDIO STORAGE] Legacy duplicate cleanup failed: " + type(error).__name__)
     rows = edge("POST", "/claim", payload={}).get("commands") or []
     print(f"AUDIO web runner: {len(rows)} claim(s); processing queued site requests")
     _step_summary(f"## AUDIO 站內操作：領取 {len(rows)} 筆待辦")
