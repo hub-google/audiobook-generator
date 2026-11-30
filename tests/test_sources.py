@@ -221,3 +221,32 @@ def test_shuba_canonical_url_not_renamed():
                         lambda url: seen.append(url) or
                         '<html><h1>Title</h1><div class="txtnav">Valid text for this sample chapter</div></html>')
     assert seen == ["https://69shuba.com/txt/88746/40036109?test=1"]
+
+
+def test_twkan_http_400_is_source_access_denial_without_retry():
+    from unittest.mock import Mock, patch
+    from src.sources.twkan import TwkanSource
+    from src.sources.http_client import fetch_page
+    source = TwkanSource()
+    target = "https://www.twkan.cc/chapter/5xqpGOcl46z9RzbASUJWgx/2QrN7A9wHPG7LOxVEvolT7.html"
+    response = Mock(status_code=400, url=target, headers={})
+    with patch("src.sources.http_client.requests.get", return_value=response) as get:
+        with pytest.raises(SourceAccessError, match="HTTP 400"):
+            fetch_page(target, source)
+        assert get.call_count == 1
+
+
+def test_full_novel_rate_limits_apply_to_production_workers():
+    from pathlib import Path
+    from src.sources.shuba69 import Shuba69Source
+    from src.sources.twkan import TwkanSource
+    from src.catalog_parser import parse_catalog
+    assert Shuba69Source.max_parallel == 1
+    assert Shuba69Source.min_interval >= 3
+    assert TwkanSource.max_parallel == 1
+    assert TwkanSource.min_interval >= 5
+    workflow = Path(".github/workflows/audiobook.yml").read_text(encoding="utf-8")
+    scrape_block = workflow.split("  scrape_chapters:", 1)[1].split("  trigger_scrape_rerun:", 1)[0]
+    assert "max-parallel: ${{ fromJSON(needs.setup.outputs.source_max_parallel || '1') }}" in scrape_block
+    config_code = Path("src/catalog_parser.py").read_text(encoding="utf-8")
+    assert '"source_max_parallel": int(res.get("source_max_parallel", 17))' in config_code
