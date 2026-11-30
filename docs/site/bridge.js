@@ -163,11 +163,14 @@
   }
   throw Error("雲端檔案仍未完成，請至站內「查看操作狀態」繼續檢查");
  };
- window.audioCachedReview=async function(taskId,runId,kind){
-  // Read existing protected assets; do not create an Actions command on a cache hit.
+ window.audioCachedReview=async function(taskId,runId,kind,valid=()=>true){
+  // Reuse cached bytes or wait on an already-running upload; never queue a duplicate.
   const query=new URLSearchParams({task_id:taskId,run_id:String(Number(runId)),kind});
   const result=await api("/cached_review?"+query.toString());
-  return result.cached&&Array.isArray(result.assets)&&result.assets.length?result.assets:null;
+  if(result.cached&&Array.isArray(result.assets)&&result.assets.length)return result.assets;
+  if(result.pending&&result.request_id)
+   return await window.audioWaitForAsset(result.request_id,valid);
+  return null;
  };
  window.audioRequestArtifact=async function(taskId,runId,kind="any",artifactId=null){
   const data={task_id:taskId,run_id:Number(runId),kind};
