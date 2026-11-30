@@ -7,6 +7,8 @@ on:
     paths:
       - "tools/validate_full_novel_sources.py"
       - ".github/workflows/source-full-novel-validation.yml"
+      - "src/artifact_validation.py"
+      - "src/sources/**"
 permissions:
   contents: read
   actions: write
@@ -15,7 +17,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cancel_previous:
-    name: "取消先前失效的全本驗證"
+    name: "手動全站驗證前，取消先前失效的 Run"
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: "只取消本工作流程的舊進行中 Run"
@@ -32,6 +35,7 @@ jobs:
           done
   targeted_shuba:
     needs: [cancel_previous]
+    if: always()
     name: "先驗證 69書吧舊失敗章節 40、71、157"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -62,7 +66,9 @@ jobs:
       fail-fast: false
       max-parallel: 9
       matrix:
-        source: [hjwzw, shuba69, czbooks, twkan, sixk, xszj, metanovel, moon17, book8]
+        # Push after a targeted scraper/validator repair only reruns the affected
+        # 69shuba book. Manual dispatch runs all nine for full acceptance.
+        source: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["hjwzw","shuba69","czbooks","twkan","sixk","xszj","metanovel","moon17","book8"]' || '["shuba69"]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
