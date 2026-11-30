@@ -421,12 +421,27 @@ class Dispatcher:
                         "completed" if conclusion == "success" else "failed"
                     )
                     if state.get("run_id") != run_id or state.get("status") != next_status:
+                        # A previous attempt's diagnosis is not evidence for a new Run.
+                        if state.get("run_id") != run_id:
+                            state.pop("failure_detail", None)
                         state.update({"run_id": run_id, "status": next_status})
                         if next_status == "failed":
                             state["reason"] = conclusion or "failure"
                         elif next_status == "completed":
                             state.update({"reason": None, "completed_at": run.get("updated_at")})
                         task[f"{name}_run_id"] = run_id
+                        changed = True
+                # The legacy run_id field points at TXT during preflight.
+                # Reconcile its terminal result as well, so stale "running"
+                # cannot reappear in a saved queue or a GUI fallback.
+                if (scrape_run and scrape_run.get("status") == "completed"
+                        and int(task.get("run_id") or 0) == int(scrape_run.get("id") or -1)):
+                    scrape_conclusion = scrape_run.get("conclusion")
+                    scrape_completed = scrape_run.get("updated_at")
+                    if (task.get("run_conclusion") != scrape_conclusion
+                            or task.get("run_completed_at") != scrape_completed):
+                        task["run_conclusion"] = scrape_conclusion
+                        task["run_completed_at"] = scrape_completed
                         changed = True
                 statuses = {scrape.get("status"), cover.get("status")}
                 if task.get("status") == "canceling":
@@ -477,9 +492,12 @@ class Dispatcher:
                     if run_attempt <= MAX_IMMEDIATE_COVER_RERUNS:
                         new_status, reason = "preparing_assets", "cover_rerun_pending"
                     else:
+                        # Explain the actual terminal stage instead of showing a
+                        # generic active/preparing state after twenty retries.
                         new_status, reason = (
                             "needs_attention",
-                            f"cover_failed_after_{MAX_IMMEDIATE_COVER_RERUNS}_reruns",
+                            preflight_failure_reason(task, scrape_run, cover_run)
+                            or f"cover_failed_after_{MAX_IMMEDIATE_COVER_RERUNS}_reruns",
                         )
                 elif "failed" in statuses:
                     failed_names = [name for name, state in (("TXT", scrape), ("封面", cover)) if state.get("status") == "failed"]

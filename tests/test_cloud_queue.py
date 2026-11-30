@@ -126,6 +126,58 @@ class CloudQueueTests(unittest.TestCase):
         )
         dispatcher.request.assert_not_called()
 
+    def test_terminal_txt_and_cover_results_are_durable_and_explain_failure(self):
+        queue = self._preflight_queue()
+        task = queue["queue"][0]
+        task["run_id"] = 100
+        task["run_conclusion"] = None
+        task["stages"]["cover"].update(
+            status="running", failure_detail="Gemini HTTP 429 free-tier quota exhausted",
+        )
+        scrape = {"id": 100, "status": "completed", "conclusion": "success",
+                  "updated_at": "2026-11-30T02:37:41Z", "run_attempt": 1,
+                  "display_title": "【TXT抓取】test｜book-20260908-deadbeef"}
+        cover = {"id": 200, "status": "completed", "conclusion": "failure",
+                 "updated_at": "2026-11-30T03:13:44Z",
+                 "run_attempt": MAX_IMMEDIATE_COVER_RERUNS + 1,
+                 "display_title": "【封面與Gemini】test｜book-20260908-deadbeef"}
+        dispatcher = Dispatcher("owner/repo", "token")
+        dispatcher.runs = Mock(return_value=[scrape])
+        dispatcher.cover_runs = Mock(return_value=[cover])
+        dispatcher.run_by_id = Mock(side_effect=lambda run_id: {100: scrape, 200: cover}[run_id])
+        reconciled, changed = dispatcher.reconcile(queue)
+        self.assertTrue(changed)
+        updated = reconciled["queue"][0]
+        self.assertEqual(updated["status"], "needs_attention")
+        self.assertEqual(updated["stages"]["scrape"]["status"], "completed")
+        self.assertEqual(updated["stages"]["cover"]["status"], "failed")
+        self.assertEqual(updated["run_conclusion"], "success")
+        self.assertEqual(updated["run_completed_at"], scrape["updated_at"])
+        self.assertIn("HTTP 429", updated["reason"])
+        self.assertEqual(updated["stages"]["cover"]["run_attempt"], MAX_IMMEDIATE_COVER_RERUNS + 1)
+        repeated, changed_again = dispatcher.reconcile(reconciled)
+        self.assertFalse(changed_again)
+        self.assertEqual(repeated["queue"][0]["status"], "needs_attention")
+
+    def test_new_run_discards_obsolete_failure_detail(self):
+        queue = self._preflight_queue()
+        task = queue["queue"][0]
+        task["stages"]["cover"]["run_id"] = 199
+        task["stages"]["cover"]["failure_detail"] = "OLD Gemini HTTP 429"
+        scrape = {"id": 100, "status": "completed", "conclusion": "success",
+                  "display_title": "【TXT抓取】test｜book-20260908-deadbeef"}
+        cover = {"id": 200, "status": "in_progress", "conclusion": None,
+                 "display_title": "【封面與Gemini】test｜book-20260908-deadbeef"}
+        dispatcher = Dispatcher("owner/repo", "token")
+        dispatcher.runs = Mock(return_value=[scrape])
+        dispatcher.cover_runs = Mock(return_value=[cover])
+        dispatcher.run_by_id = Mock(side_effect=lambda run_id: {100: scrape, 200: cover}[run_id])
+        reconciled, changed = dispatcher.reconcile(queue)
+        self.assertTrue(changed)
+        stage = reconciled["queue"][0]["stages"]["cover"]
+        self.assertEqual(stage["status"], "running")
+        self.assertNotIn("failure_detail", stage)
+
     def test_completed_workflow_event_overrides_stale_in_progress_api_state(self):
         first = new_task("https://example/first", "First")
         first.update(workflow_phase="processing", status="running", run_id=100,

@@ -274,7 +274,16 @@
     }catch(_error){/* Use the review settings already saved in the task. */}
    }
    if(!valid())return;
-   if(!kinds.length)throw Error("TXT／封面尚未成功完成，GitHub Artifact 尚不存在");
+   if(!kinds.length){
+    if(mode==="cover"&&task.stages?.cover?.status==="failed"){
+     const detail=task.stages.cover.failure_detail||task.stages.cover.reason||"封面任務失敗";
+     throw Error("封面 Run #"+task.cover_run_id+" 已失敗："+detail+
+      "。TXT "+(task.stages?.scrape?.status==="completed"?"已成功完成，審核資料仍可從「文字清理／關鍵字審核」查看":"尚未完成")+
+      "；封面 Prompt 與圖片尚未成功產生。");
+    }
+    throw Error(mode==="cover"?"封面尚未成功完成，未產生可驗證的封面 Manifest／Prompt":
+     "本書 TXT 尚未成功完成，暫無可驗證的文字審核索引");
+   }
    text(indicator,"正在直接讀取 GitHub 審核索引，不下載或複製原始 Artifact 到 Supabase…");
    const results=await Promise.allSettled(kinds.map(async kind=>{
     const runId=Number(kind==="cover"?task.cover_run_id:task.scrape_run_id);
@@ -355,7 +364,14 @@
     kind==="text"?t.stages?.scrape?.status==="completed":
     t.stages?.cover?.status==="completed"||t.stages?.scrape?.status==="completed";
   if(ready)void loadCloudReview().catch(e=>text($("review-auto-status"),"載入失敗："+e.message));
-   else{text($("review-auto-status"),kind==="cover"?"封面尚未成功完成；失敗時不會重複要求不存在的審核檔案。":"本書 TXT 尚未成功完成；失敗時不會重複要求不存在的審核檔案。");$("review-auto-load").disabled=false;}
+   else{
+    const coverFailed=kind==="cover"&&t.stages?.cover?.status==="failed";
+    text($("review-auto-status"),coverFailed?
+     "封面 Run #"+t.cover_run_id+" 失敗："+(t.stages.cover.failure_detail||t.stages.cover.reason||"請檢查 GitHub Job 日誌")+"。TXT "+(t.stages?.scrape?.status==="completed"?"已完成，可從文字審核頁查看":"尚未完成")+"；目前沒有可驗證的封面 Manifest 或 Prompt。":
+     kind==="cover"?"封面尚未成功完成；不會要求不存在的封面審核檔案。":
+      "本書 TXT 尚未成功完成；不會要求不存在的 TXT 審核檔案。");
+    $("review-auto-load").disabled=false;
+   }
  };
  function setTextTab(tab){$("gui-candidate-pane").classList.toggle("hidden",mode==="text"&&tab!=="candidates");$("gui-raw-pane").classList.toggle("hidden",mode==="text"&&tab!=="raw");$("gui-text-candidates-tab").setAttribute("aria-pressed",String(tab==="candidates"));$("gui-text-raw-tab").setAttribute("aria-pressed",String(tab==="raw"));}
  function setCoverTab(tab){$("gui-cover-analysis-panel").classList.toggle("hidden",tab!=="analysis");$("gui-cover-prompt-panel").classList.toggle("hidden",tab!=="prompt");$("gui-cover-analysis-tab").setAttribute("aria-pressed",String(tab==="analysis"));$("gui-cover-prompt-tab").setAttribute("aria-pressed",String(tab==="prompt"));}

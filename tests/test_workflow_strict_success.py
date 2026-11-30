@@ -140,16 +140,16 @@ class WorkflowStrictSuccessTests(unittest.TestCase):
                           if step.get("name") == "Reuse or create the complete Final Merge manifest")
         self.assertIn("HF_TOKEN", final_step["env"])
 
-    def test_run_names_are_readable_and_dispatcher_deletes_older_runs(self):
+    def test_run_names_are_readable_and_dispatcher_reconciles_before_any_cleanup(self):
         self.assertIn("有聲小說製作", self.text)
         self.assertIn("inputs.book_title", self.text)
         self.assertIn("任務調度｜小說製作佇列", self.dispatcher_text)
-        self.assertIn("清除舊調度紀錄", self.dispatcher_text)
-        self.assertIn('actions/runs/$old_run_id', self.dispatcher_text)
-        self.assertIn("cancel-in-progress: true", self.dispatcher_text)
-        self.assertIn('old_status="$(gh api', self.dispatcher_text)
-        self.assertNotIn("select(.key >= 20)", self.dispatcher_text)
-        self.assertNotIn("old_conclusion", self.dispatcher_text)
+        self.assertNotIn("清除舊調度紀錄", self.dispatcher_text)
+        self.assertNotIn('actions/runs/$old_run_id', self.dispatcher_text)
+        self.assertIn("cancel-in-progress: false", self.dispatcher_text)
+        steps = self.dispatcher_jobs["dispatch_once"]["steps"]
+        self.assertEqual(steps[0]["uses"], "actions/checkout@v5")
+        self.assertTrue(any("python src/queue_dispatcher.py" in s.get("run", "") for s in steps))
 
     def test_native_rerun_controllers_are_labeled_and_keep_only_the_latest_run(self):
         expectations = (

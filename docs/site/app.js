@@ -87,7 +87,10 @@ function buildTaskRow(task,index){
  col((task.start_chapter||1)+"–"+(task.end_chapter||"全部"));
  col(task.duplicate_chapter_count??"—");
  const status=col("");const badge=document.createElement("span");badge.className="status "+statusClass(task.status);badge.textContent=statusName(task.status);status.append(badge);
- const detail=document.createElement("small");detail.textContent="TXT "+stageBadge(task,"scrape")+" / 封面 "+stageBadge(task,"cover")+" / 影片 "+stageBadge(task,"processing");status.append(detail);
+ const detail=document.createElement("small");detail.textContent="TXT "+stageBadge(task,"scrape")+" / 封面 "+stageBadge(task,"cover")+" / 影片 "+stageBadge(task,"processing");
+ const coverIssue=task.stages?.cover?.status==="failed"?(task.stages.cover.failure_detail||task.stages.cover.reason||"封面任務失敗"):"";
+ if(coverIssue){detail.title=coverIssue;badge.title=coverIssue;}
+ status.append(detail);
  const verified=col("—");verified.dataset.guiVerify=task.task_id;
  col((task.hf_progress?.completed??0)+"/"+(task.hf_progress?.total??0));
  col((task.youtube_progress?.completed??0)+"/"+(task.youtube_progress?.total??0));
@@ -305,7 +308,8 @@ function renderProgressSummary(t){
   "YouTube進度："+(t.youtube_progress?.completed||0)+"/"+(t.youtube_progress?.total||0),
   "執行 Run："+(t.run_id||"尚未建立"),
   "工作 ID："+t.task_id,
-  "異常或原因："+(t.reason||"無")
+  "異常或原因："+(t.reason||"無"),
+  ...(t.stages?.cover?.status==="failed"?["封面失敗明細："+(t.stages.cover.failure_detail||t.stages.cover.reason||"請查看封面 Run 日誌")]:[])
  ].join("\n");
  text($("progress-detail"),detail);
 }
