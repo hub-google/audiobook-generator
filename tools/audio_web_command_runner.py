@@ -92,7 +92,11 @@ def manual_cover(data, issue_number, token):
         print("[AUDIO STORAGE] Temporary manual cover removed after GitHub commit")
     except Exception as error:
         print("[AUDIO STORAGE] Cover cleanup could not complete: " + type(error).__name__)
-    return "手動封面已寫入小說設定"
+    # The dispatcher reconciles the latest verified profile and replaces only
+    # the obsolete cover Run, retaining the completed TXT artifact.
+    api("POST", "actions/workflows/queue-dispatcher.yml/dispatches", token, REPO,
+        json={"ref": "main", "inputs": {"force_retry": "false"}})
+    return "手動封面已寫入小說設定，已提交任務調度"
 
 
 def _valid_task_run(task_id, run_id, token):
