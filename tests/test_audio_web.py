@@ -202,9 +202,10 @@ def test_artifact_download_links_use_github_native_pages():
     js=(ROOT/"docs/site/app.js").read_text(encoding="utf-8")
     assert 'id="progress-artifacts"' in html
     assert 'makeBtn("成品下載",window.exportArtifacts' in js
-    assert "window.audioRequestArtifact(task.task_id,runId" in js
-    assert 'button.textContent="在 AUDIO 取得 "' in js
-    assert 'link.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId)+"/artifacts/' not in js
+    assert 'const res=await request("/actions/runs/"' in js
+    assert 'link.textContent="GitHub Artifact｜"' in js
+    assert 'link.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId)' in js
+    assert "window.audioRequestArtifact(task.task_id,runId" not in js
 
 
 def test_inline_candidate_editor_replaces_browser_prompt():
