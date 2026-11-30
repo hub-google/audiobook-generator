@@ -259,6 +259,20 @@
  }
 
  // Present persisted book analysis without starting an AI run or fetching a ZIP.
+ window.audioShowManualCoverPreview=function(id,url,status){
+  if(taskId!==id||!$("review-dialog").open)return;
+  $("review-cover-preview").src=url;$("review-cover-preview").hidden=false;
+  text($("review-cover-status"),status);
+ };
+ async function loadManualPreview(task){
+  const pending=window.audioManualCoverPreview?.(task.task_id);
+  if(pending){window.audioShowManualCoverPreview(task.task_id,pending.url,pending.status);return;}
+  try{const image=await window.audioReadManualCover?.(task);
+   if(!image||taskId!==task.task_id||!$("review-dialog").open||window.audioManualCoverPreview?.(task.task_id))return;
+   if(coverUrl)URL.revokeObjectURL(coverUrl);coverUrl=URL.createObjectURL(image);
+   window.audioShowManualCoverPreview(task.task_id,coverUrl,"手動封面已正式儲存");
+  }catch(error){if(taskId===task.task_id&&$("review-dialog").open&&!window.audioManualCoverPreview?.(task.task_id))text($("review-cover-status"),error.message);}
+ }
  async function loadSavedCoverInfo(selected,sourceUrl,expectedTitle){
   if(!sourceUrl)return;
   try{
@@ -278,7 +292,7 @@
       "\n\n註：以上為 Gemini 原始介紹，尚未完成後續考據／視覺分析，內容需人工核實。");
      $("review-cover-analysis").classList.remove("is-unavailable");
      const coverOk=!!coverEvidence;
-     if(!coverOk)text($("review-cover-status"),
+     if(!coverOk&&$("review-cover-preview").hidden)text($("review-cover-status"),
       "小說介紹已載入；封面正式視覺分析與圖片尚未完成。可先檢查介紹內容，再處理失敗的封面步驟。");
     }
    }
@@ -300,7 +314,7 @@
    $("review-cover-analysis").classList.remove("is-unavailable");
    $("review-cover-prompt").classList.remove("is-unavailable");
    $("review-copy-prompt").disabled=!state.prompt.trim();
-   text($("review-cover-status"),sourceLabel);
+   if($("review-cover-preview").hidden)text($("review-cover-status"),sourceLabel);
   }catch(_error){ /* Cloud review ZIP can still be loaded normally. */ }
  }
 
@@ -352,9 +366,9 @@
         !/^[a-f0-9]{64}$/.test(index.prompt_sha256||""))throw Error("封面 Manifest 缺少 SHA-256");
      const thumbnail=await window.audioGitHubCoverThumbnail(selected,index.thumbnail_sha256);
      if(!valid())return;
-     if(coverUrl)URL.revokeObjectURL(coverUrl);
+     if($("review-cover-preview").hidden){if(coverUrl)URL.revokeObjectURL(coverUrl);
      coverUrl=URL.createObjectURL(thumbnail);
-     $("review-cover-preview").src=coverUrl;$("review-cover-preview").hidden=false;
+     $("review-cover-preview").src=coverUrl;$("review-cover-preview").hidden=false;}
      state.prompt=String(index.prompt||"");
      text($("review-cover-prompt"),state.prompt);
      $("review-copy-prompt").disabled=!state.prompt.trim();
@@ -362,7 +376,7 @@
      $("review-cover-analysis").classList.remove("is-unavailable");
      $("review-cover-prompt").classList.remove("is-unavailable");
      coverEvidence={task_id:selected,cover_sha256:index.cover_sha256,prompt_sha256:index.prompt_sha256};
-     text($("review-cover-status"),"GitHub 封面縮圖已驗證 SHA-256；原圖僅在 Artifact，正式核准由後端核驗原圖 Manifest。");
+     if($("review-cover-preview").src===coverUrl&&!window.audioManualCoverPreview?.(selected))text($("review-cover-status"),"GitHub 封面縮圖已驗證 SHA-256；原圖僅在 Artifact，正式核准由後端核驗原圖 Manifest。");
     }
    }));
    if(!valid())return;
@@ -435,6 +449,7 @@
   if(coverUrl){URL.revokeObjectURL(coverUrl);coverUrl=null;}
   $("review-cover-preview").hidden=true;
   coverEmptyState(t);
+  void loadManualPreview(t);
   // Recover existing per-book analysis if it was actually saved. A failed Run
   // must not turn missing data into a simulated Gemini success.
   void loadSavedCoverInfo(id,t.catalog_url,t.book_title||"");

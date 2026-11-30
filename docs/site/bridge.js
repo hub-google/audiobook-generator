@@ -264,6 +264,7 @@
     if(!state)continue;
     if(state.status==="completed"||state.status==="failed"){
      outstanding.delete(id);
+     window.dispatchEvent(new CustomEvent("audio-operation-result",{detail:{id,op:info.op,data:info.data,state}}));
      if(state.status==="completed"){
       notice(info.label+"：後端已完成");
       if(info.updateQueue){try{const next=await readQueue();queue=next.data;queueSha=next.sha;renderQueue();}catch{}}
@@ -295,7 +296,7 @@
    const response=await api("/submit",{method:"POST",body:{op,data}});
    const id=response.request?.request_id;
    if(!id)throw Error("雲端沒有回傳操作識別碼");
-   outstanding.set(id,{label,updateQueue:QUEUE_CHANGING.has(op)});
+   outstanding.set(id,{label,op,data,updateQueue:QUEUE_CHANGING.has(op)});
    trackSubmitted(id,op,data);
    if(op==="export_artifacts")awaitingExports.add(id);
    ensurePanel();

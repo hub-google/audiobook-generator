@@ -1,9 +1,41 @@
 "use strict";
 (function(){
- let currentTaskId=null,draftBook=null,blob=null;
+ let currentTaskId=null,draftBook=null,blob=null,uploadedKey=null,selection=0;
+ const previews=new Map();
+ window.audioManualCoverPreview=id=>previews.get(id)||null;
+ function publish(id,image,status){
+  if(!id)return;
+  const prior=previews.get(id);
+  if(prior?.url&&prior.image!==image)URL.revokeObjectURL(prior.url);
+  const url=prior?.image===image?prior.url:URL.createObjectURL(image);
+  previews.set(id,{image,url,status});
+  window.audioShowManualCoverPreview?.(id,url,status);
+ }
+ window.audioReadManualCover=async function(task){
+  const response=await fetch("https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
+  if(!response.ok)return null;
+  const json=await response.json();
+  const book=json.books?.[task.book_profile_id]||Object.values(json.books||{}).find(b=>b.catalog_url===task.catalog_url);
+  const entry=book?.manual_cover||{};
+  if(entry.provider!=="github"||entry.repo!=="hub-google/audiobook-generator"||!["automation-state","main"].includes(entry.branch)||!/^manual-covers\\/[A-Za-z0-9_-]+\\/master_cover\\.jpg$/.test(entry.remote_path))return null;
+  const image=await fetch("https://raw.githubusercontent.com/"+entry.repo+"/"+entry.branch+"/"+entry.remote_path+"?_="+Date.now(),{cache:"no-store"});
+  if(!image.ok)throw Error("已儲存封面無法讀取（HTTP "+image.status+"）");
+  const bytes=await image.arrayBuffer();
+  if(entry.sha256&&crypto.subtle){const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!==entry.sha256)throw Error("封面 SHA-256 不一致");}
+  return new Blob([bytes],{type:"image/jpeg"});
+ };
+ window.addEventListener("audio-operation-result",async e=>{
+  const {id,op,data,state}=e.detail||{};if(op!=="manual_cover"||!data?.task_id)return;
+  const taskId=data.task_id,prior=previews.get(taskId);if(!prior||prior.request!==id)return;
+  if(state.status==="failed"){publish(taskId,prior.image,"封面已上傳，但正式儲存失敗："+(state.error||"請重試"));return;}
+  if(state.status==="completed"){
+   try{const task=queueTasks().find(t=>t.task_id===taskId);const saved=task&&await window.audioReadManualCover(task);if(!saved)throw Error("正式封面尚未讀到");if(previews.get(taskId)?.request!==id)return;publish(taskId,saved,"手動封面已正式儲存");}
+   catch(error){if(previews.get(taskId)?.request===id)publish(taskId,prior.image,"後端已完成；正式封面讀回待確認："+error.message);}
+  }
+ });
  const $id=id=>document.getElementById(id);
  function openDialog(title){
-  blob=null;
+  blob=null;uploadedKey=null;selection++;
   $id("manual-cover-file").value="";
   $id("manual-cover-download").disabled=true;
   $id("manual-cover-copy").disabled=true;$id("manual-cover-submit").disabled=true;
@@ -52,16 +84,21 @@
  }
  async function prepare(file){
   if(!file)return;
+  const generation=++selection;uploadedKey=null;
+  $id("manual-cover-submit").disabled=true;
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("只接受 JPG、PNG 或 WEBP");
   const bitmap=await createImageBitmap(file,{imageOrientation:"from-image"});
-  if(bitmap.width*bitmap.height>80_000_000)throw Error("圖片超過 8,000 萬像素");
+  if(generation!==selection){bitmap.close();return;}
+  if(bitmap.width*bitmap.height>80_000_000){bitmap.close();throw Error("圖片超過 8,000 萬像素");}
   const cv=$id("manual-cover-canvas"),ctx=cv.getContext("2d");
   const scale=Math.max(1280/bitmap.width,720/bitmap.height);
   const width=bitmap.width*scale,height=bitmap.height*scale;
   ctx.fillStyle="#fff";ctx.fillRect(0,0,1280,720);
   ctx.drawImage(bitmap,(1280-width)/2,(720-height)/2,width,height);
   bitmap.close();
-  blob=await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error("無法產生 JPG")),"image/jpeg",0.98));
+  const prepared=await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error("無法產生 JPG")),"image/jpeg",0.98));
+  if(generation!==selection)return;
+  blob=prepared;
   $id("manual-cover-download").disabled=false;$id("manual-cover-copy").disabled=false;$id("manual-cover-submit").disabled=false;
   text($id("manual-cover-status"),"已完成 1280×720 中央裁切；JPEG "+(blob.size/1024).toFixed(0)+" KB。可直接按下「送出並套用封面」，無須下載或開啟其他網站。");
  }
@@ -86,20 +123,25 @@
   const button=$id("manual-cover-submit");button.disabled=true;
   try{
    text($id("manual-cover-status"),"正在安全上傳封面…");
-   const cover_key=await window.audioUploadCover(blob);
+   const cover_key=uploadedKey||await window.audioUploadCover(blob);
+   uploadedKey=cover_key;
+   publish(currentTaskId,blob,"圖片已上傳，正在送出正式儲存指令");
    const op=currentTaskId?"manual_cover":"manual_cover_prequeue";
    const payload=currentTaskId?{task_id:currentTaskId,cover_key}:{...draftBook,cover_key};
    const request=await window.audioIssueAction(op,payload,"儲存手動封面");
    if(!request)throw Error("封面已上傳但尚未送入後端指令");
+   publish(currentTaskId,blob,"圖片已上傳，等待 GitHub 正式儲存");
+   if(currentTaskId)previews.get(currentTaskId).request=request;
    $id("manual-cover-dialog").close();
-   notice("封面已排入套用工作，請在本頁「雲端操作狀態」查看結果");
+   notice("封面已上傳，預覽已更新；等待正式儲存。");
   }catch(error){
    text($id("manual-cover-status"),"無法套用封面："+error.message);
+   if(blob&&currentTaskId)publish(currentTaskId,blob,"封面尚未正式儲存："+error.message);
    throw error;
   }finally{button.disabled=false;}
  }
  document.addEventListener("DOMContentLoaded",()=>{
-  $id("manual-cover-file").addEventListener("change",e=>prepare(e.target.files?.[0]).catch(err=>notice(err.message,"error")));
+  $id("manual-cover-file").addEventListener("change",e=>prepare(e.target.files?.[0]).catch(err=>{text($id("manual-cover-status"),err.message);notice(err.message,"error");}));
   $id("manual-cover-close").addEventListener("click",()=>$id("manual-cover-dialog").close());
   const zone=$id("manual-cover-canvas");
   zone.addEventListener("dragover",event=>{event.preventDefault();event.dataTransfer.dropEffect="copy";});

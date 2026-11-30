@@ -361,6 +361,12 @@ def main():
             verify_stayed("manual cover upload")
             # All actual queue mutations use the same internal API.
             assert any(x.get("op")=="manual_cover" for x in submitted), "Manual cover was not sent to backend"
+            assert page.evaluate("Boolean(window.audioManualCoverPreview && window.audioManualCoverPreview("+json.dumps(STATE["queue"][0]["task_id"])+")?.url)"), "Uploaded cover preview was lost"
+            page.evaluate("(id)=>window.openReview(id, \"cover\")",STATE["queue"][0]["task_id"])
+            page.locator("#review-cover-preview").wait_for(state="visible")
+            assert "等待" in page.locator("#review-cover-status").inner_text()
+            page.screenshot(path=str(OUTPUT/"audio-manual-cover-upload-preview.png"),full_page=True)
+            page.locator("#review-dialog").evaluate("(d)=>d.close()")
             page.locator('#queue-body tr').first.locator('input[type="checkbox"]').check()
             page.locator("#batch-cover-btn").click()
             attempt_button("#batch-cover-copy-current",keep_dialog=True)

@@ -75,12 +75,18 @@ def manual_cover(data, issue_number, token):
         details = normalize_manual_cover(raw, processed)
         cloud = upload_github_cover(processed, book_profile_id(task["catalog_url"]), REPO, token)
     record = {"source": "manual_upload", **cloud, **details}
-    GitHubBookProfileStore(REPO, token).mutate(
+    profile_store = GitHubBookProfileStore(REPO, token)
+    profile_store.mutate(
         lambda profiles: update_book_profile(
             profiles, task["catalog_url"], task["book_title"], manual_cover=record
         ),
         f"AUDIO manual cover web command #{issue_number}",
     )
+    saved, _ = profile_store.load()
+    persisted = saved.get("books", {}).get(book_profile_id(task["catalog_url"]), {}).get("manual_cover", {})
+    if persisted != record:
+        raise RuntimeError("Manual cover profile readback does not match the stored cover")
+    print(f"[MANUAL_COVER_SAVED] {record['remote_path']} | {record['blob_sha']}", flush=True)
     try:
         edge("DELETE", "/cover?key=" + quote(key, safe=""))
         print("[AUDIO STORAGE] Temporary manual cover removed after GitHub commit")
