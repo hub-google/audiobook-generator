@@ -36,7 +36,7 @@ NOVELS = {
 
 def classify(exc):
     message = str(exc)
-    for status in ("401", "403", "404", "429", "502", "503", "504"):
+    for status in ("400", "401", "403", "404", "429", "502", "503", "504"):
         if "HTTP " + status in message:
             return "HTTP_" + status
     if "too short" in message:
@@ -90,7 +90,7 @@ def run(source_id, *, only=None):
                     except Exception as error:
                         last_error = error
                         category = classify(error)
-                        if category in ("HTTP_401", "HTTP_403", "HTTP_429", "HTTP_404"):
+                        if category in ("HTTP_400", "HTTP_401", "HTTP_403", "HTTP_429", "HTTP_404"):
                             break  # Site denial / absent chapter: do not hammer the origin.
                         if attempt == 0:
                             time.sleep(1.5)
@@ -105,8 +105,14 @@ def run(source_id, *, only=None):
                 if idx in (40, 71, 157) or result["attempted"] % 25 == 0:
                     print(f"[{source_id}] {result['attempted']}/{len(indices)}: {info['status']} chapter={idx} "
                           f"validated={result['validated']} failures={len(result['failures'])}", flush=True)
+                if info.get("category") in ("HTTP_400", "HTTP_401", "HTTP_403", "HTTP_429"):
+                    # The website explicitly rejected the request. Do not try
+                    # another 4-5 chapters just to recreate the same denial.
+                    result["reason"] = (f"Origin restricted requests at chapter {idx} "
+                                        f"({info['category']}); stopped to respect the site")
+                    break
                 if consecutive_blocks >= 5:
-                    result["reason"] = "Five consecutive origin access denials; stopped to avoid hammering website"
+                    result["reason"] = "Repeated origin access denials; stopped to respect website"
                     break
         if not result["failures"] and result["attempted"] == len(indices):
             result["status"] = "PASS"
