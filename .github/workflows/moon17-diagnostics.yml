@@ -1,0 +1,29 @@
+name: "17Moon 六章文字順序診斷"
+run-name: "【17Moon 診斷】六個異常章節"
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/moon17-diagnostics.yml", "tools/diagnose_moon17.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    name: "讀取六章 HTML 並驗證段落方向（不保存正文）"
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.11"}
+      - name: "安裝來源解析依賴"
+        run: python -m pip install requests beautifulsoup4 pyyaml curl_cffi
+      - name: "檢查六章順序指標"
+        run: python -m tools.diagnose_moon17
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: moon17-six-chapter-diagnostics
+          path: moon17-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 14
