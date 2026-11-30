@@ -16,7 +16,7 @@ permissions:
   contents: read
   actions: write
 concurrency:
-  group: audio-full-novel-validation-${{ github.sha }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'audio-full-manual-nine' || 'audio-full-source-repairs' }}
   cancel-in-progress: true
 jobs:
   cancel_previous:
@@ -36,8 +36,29 @@ jobs:
           while read -r old; do
             [ -z "$old" ] || gh run cancel "$old" --repo "$GITHUB_REPOSITORY" || true
           done
+  cancel_older_repairs:
+    name: "取消過時的來源修復測試，保留九站全本結果"
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: "僅取消前次短版修復 Run，不影響完整九站工作"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ github.run_id }}
+        shell: bash
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/source-full-novel-validation.yml/runs?per_page=100" \
+            --jq ".workflow_runs[] | select(.id != ($CURRENT | tonumber)) | select(.status != \"completed\") | .id" |
+          while read -r older; do
+            [ -n "$older" ] || continue
+            job_count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$older/jobs?per_page=1" --jq .total_count || echo 999)
+            # A full nine-source Run contains 10+ jobs. Keep its independent evidence.
+            if [ "$job_count" -lt 8 ]; then
+              gh run cancel "$older" --repo "$GITHUB_REPOSITORY" || true
+            fi
+          done
   targeted_shuba:
-    needs: [cancel_previous]
+    needs: [cancel_previous, cancel_older_repairs]
     if: always()
     name: "先驗證 69書吧舊失敗章節 40、71、157"
     runs-on: ubuntu-latest
