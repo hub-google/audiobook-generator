@@ -107,8 +107,11 @@ def test_frontend_uses_saved_data_before_triggering_cloud_processing():
     service = (root / "supabase/functions/audio-web-commands/index.ts").read_text(encoding="utf-8")
     assert "loadSavedCatalog(url)" in bridge
     assert '"/web-catalogs/"+key+".json' in bridge
-    assert "window.audioCachedReview" in bridge
-    assert '"/cached_review?"+query.toString()' in bridge
+    assert "window.audioGitHubReview" in bridge
+    assert "web-reviews/" in bridge
+    assert "window.audioGitHubCoverThumbnail" in bridge
+    assert "window.audioCachedReview" not in bridge
+    assert "window.audioRequestArtifact(selected,runId,k)" not in review
     assert "loadSavedCoverInfo" in review
     assert "loadSavedResults" in batch
     assert '"/cover-information/"+key+".json' in batch
