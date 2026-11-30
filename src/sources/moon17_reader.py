@@ -28,8 +28,7 @@ def _readable_orientation(units, reverse_flag):
     alternative = forward if reverse_flag else backward
     current = preferred.strip()
     candidate = alternative.strip()
-    if (len(current) >= 12
-            and current.startswith(_BAD_LEADING)
+    if (current.startswith(_BAD_LEADING)
             and not candidate.startswith(_BAD_LEADING)
             and candidate.endswith(_SENTENCE_END)
             and (current.endswith(_BAD_TRAILING)
