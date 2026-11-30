@@ -30,6 +30,7 @@ class ScrapeRerunControllerTests(unittest.TestCase):
 
     def test_controller_reruns_immediately_after_each_completed_attempt(self):
         client = Mock()
+        client.has_site_rate_limit.return_value = False
         client.get_run.side_effect = [
             {"status": "completed", "conclusion": "failure", "name": "【TXT抓取】book", "run_attempt": 1},
             {"status": "in_progress", "conclusion": None, "name": "【TXT抓取】book", "run_attempt": 2},
@@ -45,6 +46,29 @@ class ScrapeRerunControllerTests(unittest.TestCase):
 
         self.assertEqual(outcome, "source_run_not_failed")
         client.rerun_failed_jobs.assert_called_once_with("123")
+
+    def test_real_github_workflow_name_does_not_hide_scrape_display_title(self):
+        run = {
+            "status": "completed", "conclusion": "failure",
+            "name": "小說製作｜抓文、語音、影片與上傳",
+            "display_title": "【TXT抓取】有聲小說製作｜book",
+            "run_attempt": 1,
+        }
+        jobs = [{"id": 101, "name": "🕷️ Scrape — Worker 0", "conclusion": "failure"}]
+        self.assertTrue(decide_rerun(run, jobs).should_rerun)
+
+    def test_rate_limited_failed_jobs_must_not_be_retried_immediately(self):
+        client = Mock()
+        client.get_run.return_value = {
+            "status": "completed", "conclusion": "failure",
+            "display_title": "【TXT抓取】book", "run_attempt": 1,
+        }
+        client.get_jobs.return_value = [
+            {"id": 101, "name": "🕷️ Scrape — Worker 0", "conclusion": "failure"},
+        ]
+        client.has_site_rate_limit.return_value = True
+        self.assertEqual(run_controller(client, "123"), "source_rate_limited")
+        client.rerun_failed_jobs.assert_not_called()
 
     def test_attempt_21_stops_without_another_native_rerun(self):
         run = {
