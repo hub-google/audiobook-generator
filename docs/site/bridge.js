@@ -193,25 +193,27 @@
   if(hash!==sha)throw Error("縮圖 SHA-256 與本次審核索引不符");
   return new Blob([bytes],{type:"image/jpeg"});
  };
- window.audioCachedReview=async function(taskId,runId,kind,valid=()=>true){
-  // Reuse cached bytes or wait on an already-running upload; never queue a duplicate.
-  const query=new URLSearchParams({task_id:taskId,run_id:String(Number(runId)),kind});
-  const result=await api("/cached_review?"+query.toString());
-  if(result.cached&&Array.isArray(result.assets)&&result.assets.length)return result.assets;
-  if(result.pending&&result.request_id)
-   return await window.audioWaitForAsset(result.request_id,valid);
-  return null;
+ window.audioRequestArtifact=async function(taskId,runId){
+  if(!taskId||!Number.isSafeInteger(Number(runId))||Number(runId)<1)
+   throw Error("GitHub Run 識別碼無效");
+  window.open("https://github.com/"+REPO+"/actions/runs/"+runId,"_blank","noopener,noreferrer");
  };
- window.audioRequestArtifact=async function(taskId,runId,kind="any",artifactId=null){
-  const data={task_id:taskId,run_id:Number(runId),kind};
-  if(artifactId!==null)data.artifact_id=Number(artifactId);
-  return send("fetch_artifact",data,"取得 "+kind+" Artifact");
- };
- window.audioRequestLogs=async function(taskId,runId){
-  return send("fetch_logs",{task_id:taskId,run_id:Number(runId)},"取得 Run "+runId+" 原始日誌");
- };
+ window.audioRequestLogs=window.audioRequestArtifact;
  async function appendAssetActions(row,container){
-  if(!["fetch_artifact","fetch_logs","export_artifacts"].includes(row.op)||row.status!=="completed")return;
+  if(row.op==="export_artifacts"&&row.status==="completed"){
+   const link=document.createElement("a");
+   link.href="https://github.com/"+REPO+"/actions/workflows/audio-export-artifacts.yml";
+   link.target="_blank";link.rel="noopener noreferrer";
+   link.textContent="GitHub Artifact 已完成打包；於 Actions 下載（不儲存在 Supabase）";
+   container.append(link);awaitingExports.delete(row.request_id);return;
+  }
+  if(!["fetch_artifact","fetch_logs"].includes(row.op)||row.status!=="completed")return;
+  const link=document.createElement("a");
+  link.href="https://github.com/"+REPO+"/actions";
+  link.target="_blank";link.rel="noopener noreferrer";
+  link.textContent="原始檔案僅在 GitHub Actions，未複製到 SU";
+  container.append(link);
+  return;
   try{
    const assets=await window.audioAssetsFor(row.request_id);
    const groups=groupAssetParts(assets);
