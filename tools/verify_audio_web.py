@@ -620,6 +620,11 @@ def main():
             mobile.on("pageerror", lambda error: errors.append(str(error)))
             # Validate populated queue controls on mobile, not merely a disconnected shell.
             mobile.route("https://api.github.com/**", github_mock)
+            mobile.route("https://raw.githubusercontent.com/**/audiobook-queue.json**",
+                lambda route: route.fulfill(
+                    status=200, content_type="application/json",
+                    headers={"Access-Control-Allow-Origin": "*"},
+                    body=json.dumps(state, ensure_ascii=False)))
             mobile.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded", timeout=20000)
             mobile.locator("#queue-body tr").first.get_by_text("原創測試小說").wait_for()
             assert mobile.locator("#queue-body tr").count() == 3
