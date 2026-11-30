@@ -876,7 +876,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
  // No PAT or login in the browser. Mutations use the site command service.
  bind("refresh-btn","click",refresh);bind("dispatch-btn","click",window.triggerDispatcher);bind("book-form","submit",window.submitBook);
- bind("batch-btn","click",window.batchAdd);bind("parse-btn","click",window.parseCatalog);
+ bind("batch-btn","click",window.batchAdd);bind("parse-btn","click",window.parseCatalog);bind("refresh-catalog-btn","click",()=>window.parseCatalog(true));
  bind("edit-form","submit",window.saveEditor);bind("review-form","submit",window.saveReview);
  bind("open-chapter-picker","click",()=>openChapterPicker("create"));
  bind("edit-load-catalog","click",window.loadEditCatalog);
