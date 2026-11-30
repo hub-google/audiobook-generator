@@ -548,10 +548,10 @@ class Dispatcher:
                     authorized = (
                         task.get("auto_start_after_verified_preflight") is True
                         and review.get("status") == "approved"
-                        and review.get("raw_fingerprint")
+                        and bool(re.fullmatch(r"[0-9a-f]{64}", str(review.get("raw_fingerprint") or "")))
                         and review.get("scrape_run_id") == task.get("scrape_run_id")
                         and manual.get("source") == "manual_upload"
-                        and bool(manual.get("sha256"))
+                        and bool(re.fullmatch(r"[0-9a-f]{64}", str(manual.get("sha256") or "")))
                         and scrape_run and cover_run
                         and scrape_run.get("conclusion") == "success"
                         and cover_run.get("conclusion") == "success"
