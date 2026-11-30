@@ -84,21 +84,26 @@ def test_cover_workflow_splits_existing_paid_calls_into_four_jobs():
 
 def test_cover_information_stage_only_calls_existing_draft_generator(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    config = {"book_title": "測試小說", "book_profile_id": "book-id", "paths": {"workspace_base": "Workspace"}}
+    config = {"book_title": "測試小說", "catalog_url": "https://example.test/book/1/",
+              "book_profile_id": "book-id", "paths": {"workspace_base": "Workspace"}}
     cover_dir = tmp_path / "Workspace" / config["book_title"] / "Cover"
     cover_dir.mkdir(parents=True)
     (cover_dir / "book_introduction.json").write_text(
         json.dumps({"manual_cover": False, "introduction": "足夠長的測試小說故事介紹內容"}), encoding="utf-8",
     )
-    draft = {"status": "ok", "prompt": "draft prompt"}
+    draft = {"status": "ok", "prompt": "draft prompt", "analysis": {"世界觀": "測試忍者世界"}}
 
     with patch("src.cover_preflight.generate_gemini_cover_information", return_value=draft) as generate, \
          patch("src.cover_preflight.generate_gemini_book_introduction") as introduce, \
          patch("src.cover_preflight.review_cover_information") as review, \
+         patch("src.cover_preflight.load_stage_result", side_effect=[None, draft]), \
+         patch("src.cover_preflight.save_stage_result", return_value=True) as persist, \
          patch("src.cover_preflight.download_ai_image") as image:
         _run_cover_information_stage(config)
 
     generate.assert_called_once()
+    persist.assert_called_once()
+    assert (cover_dir / "cover_prompt_draft.txt").read_text(encoding="utf-8") == draft["prompt"]
     introduce.assert_not_called()
     review.assert_not_called()
     image.assert_not_called()
@@ -129,7 +134,8 @@ def test_introduction_stage_only_calls_existing_introduction_generator(tmp_path,
 
 def test_review_stage_does_not_repeat_introduction_or_draft(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    config = {"book_title": "測試小說", "book_profile_id": "book-id", "paths": {"workspace_base": "Workspace"}}
+    config = {"book_title": "測試小說", "catalog_url": "https://example.test/book/1/",
+              "book_profile_id": "book-id", "paths": {"workspace_base": "Workspace"}}
     cover_dir = tmp_path / "Workspace" / config["book_title"] / "Cover"
     cover_dir.mkdir(parents=True)
     (cover_dir / "book_introduction.json").write_text(
@@ -144,10 +150,14 @@ def test_review_stage_does_not_repeat_introduction_or_draft(tmp_path, monkeypatc
     with patch("src.cover_preflight.review_cover_information", return_value=reviewed) as review, \
          patch("src.cover_preflight.generate_gemini_book_introduction") as introduce, \
          patch("src.cover_preflight.generate_gemini_cover_information") as generate, \
+         patch("src.cover_preflight.save_cover_information", return_value=True) as persist, \
+         patch("src.cover_preflight.load_cover_information", return_value=reviewed), \
          patch("src.cover_preflight.download_ai_image") as image:
         _run_review_stage(config)
 
     review.assert_called_once()
+    persist.assert_called_once()
+    assert (cover_dir / "cover_prompt_reviewed.txt").read_text(encoding="utf-8") == reviewed["prompt"]
     introduce.assert_not_called()
     generate.assert_not_called()
     image.assert_not_called()
