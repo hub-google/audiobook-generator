@@ -94,7 +94,11 @@ def fetch_page(url, source, timeout=20):
     else:
         raise SourceParseError("來源重新導向次數過多")
 
-    if response.status_code in (401, 403, 429):
+    if response.status_code in (401, 403, 429) or (
+        response.status_code == 400 and getattr(source, "treat_http_400_as_restriction", False)
+    ):
+        # Some origins signal temporary request restrictions as HTTP 400.
+        # Only adapters that verified this behavior should opt in.
         raise SourceAccessError(f'來源存取受限 HTTP {response.status_code}: {url}')
     if response.status_code == 404:
         raise SourceParseError(f'網頁不存在 HTTP 404: {url}')
