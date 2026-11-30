@@ -182,12 +182,17 @@ async function cachedReview(req){
     !Number.isSafeInteger(run_id)||run_id<1||!["scrape","cover"].includes(kind))
   throw Object.assign(new Error("無效的小說審核快取查詢"),{status:400});
  const {data:requests,error}=await admin.from("Audio_Commands")
-  .select("id,request_id").eq("requested_by",user.id)
-  .eq("op","fetch_artifact").eq("status","completed")
+  .select("id,request_id,status").eq("requested_by",user.id)
+  .eq("op","fetch_artifact").in("status",["pending","processing","completed"])
   .contains("payload",{task_id,run_id,kind})
   .order("id",{ascending:false}).limit(12);
  if(error)throw new Error("讀取既有審核快取失敗");
+ let pendingRequest=null;
  for(const command of requests||[]){
+  if(command.status!=="completed"){
+   if(!pendingRequest)pendingRequest=command.request_id;
+   continue;
+  }
   const {data:assets,error:assetError}=await admin.from("Audio_Assets")
    .select("id,filename,content_type,bytes,created_at")
    .eq("requested_by",user.id).eq("command_id",command.id)
@@ -195,7 +200,7 @@ async function cachedReview(req){
   if(assetError)throw new Error("讀取審核快取檔案失敗");
   if(assets?.length)return reply({cached:true,request_id:command.request_id,assets});
  }
- return reply({cached:false,assets:[]});
+ return reply({cached:false,pending:!!pendingRequest,request_id:pendingRequest,assets:[]});
 }
 async function getAsset(req){
  const user=await userOf(req),id=Number(new URL(req.url).searchParams.get("asset_id"));
