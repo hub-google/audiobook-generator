@@ -56,7 +56,7 @@ def stage_cache_path(catalog_url, stage):
 def load_stage_result(catalog_url, book_title, stage, *, token=None, repo=None, template_version=None):
     token, repo = _client(token, repo)
     if not token or not repo:
-        if os.getenv("GITHUB_ACTIONS") == "true":
+        if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GEMINI_API_KEY"):
             raise RuntimeError("GitHub 快取憑證不足；已停止以避免重複呼叫 Gemini")
         return None
     # 404 is a cache miss; network and permission failures must not be
@@ -115,7 +115,7 @@ def save_stage_result(catalog_url, book_title, stage, data, *, token=None, repo=
 def load_cover_information(catalog_url, book_title="", *, token=None, repo=None, template_version=None):
     token, repo = _client(token, repo)
     if not token or not repo:
-        if os.getenv("GITHUB_ACTIONS") == "true":
+        if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GEMINI_API_KEY"):
             raise RuntimeError("GitHub 快取憑證不足；已停止以避免重複呼叫 Gemini")
         return None
     try:
