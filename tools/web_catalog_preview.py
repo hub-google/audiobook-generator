@@ -1,6 +1,7 @@
 """Preview catalog via the same nine source adapters used in production."""
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -130,13 +131,18 @@ def main():
         p.error("Invalid preview request ID")
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     profiles = GitHubBookProfileStore(repo, token).load()[0] if repo and token else None
-    result = build_preview(a.url, profiles)
+    raw = parse_catalog(a.url)
+    if not raw.get("success") or not raw.get("total_chapters"):
+        raise RuntimeError("Catalog is incomplete")
+    result = build_preview(a.url, profiles, parsed=copy.deepcopy(raw))
     result["request_id"] = a.request_id
     Path("catalog-preview.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     if repo and token:
-        save_catalog_cache(result, repository=repo, token=token)
+        # The durable source cache must not freeze a user's mutable chapter edits.
+        source_only = build_preview(a.url, parsed=raw)
+        save_catalog_cache(source_only, repository=repo, token=token)
     print(f"Catalog parsed: {result['source_id']} {result['total_chapters']} chapters; durable cache ready")
 
 
