@@ -18,12 +18,12 @@ jobs:
         with: {python-version: "3.11"}
       - name: "安裝來源解析依賴"
         run: python -m pip install requests beautifulsoup4 pyyaml curl_cffi
-      - name: "檢查六章順序指標"
-        run: python -m tools.diagnose_moon17
+      - name: "實抓並嚴格驗證六個原失敗章節"
+        run: python -m tools.validate_full_novel_sources moon17 --chapters 204,253,258,323,393,394
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: moon17-six-chapter-diagnostics
-          path: moon17-diagnostic.json
+          name: moon17-six-chapter-fixed-validation
+          path: source-full-report.json
           if-no-files-found: warn
           retention-days: 14
