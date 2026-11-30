@@ -387,8 +387,66 @@ def _step_summary(line):
         handle.write(line + "\n")
 
 
+def preload_finished_reviews(token):
+    """After the import/preflight finishes, persist review ZIPs before anyone opens a dialog.
+
+    A cache hit or pending transfer is a no-op. Only recent completed stages of
+    *pending* books are eligible; old/failed runs are not repeatedly downloaded.
+    """
+    from datetime import datetime, timedelta, timezone
+    from urllib.parse import urlencode
+
+    queue, _ = GitHubQueueStore(REPO, token).load()
+    now = datetime.now(timezone.utc)
+    scheduled = 0
+    for task in queue.get("queue") or []:
+        if task.get("status") in ("stopped", "interrupted", "canceling"):
+            continue
+        stages = task.get("stages") or {}
+        for kind, field in (("scrape", "scrape_run_id"), ("cover", "cover_run_id")):
+            stage = stages.get(kind) or {}
+            run_id = task.get(field)
+            if stage.get("status") != "completed" or not str(run_id or "").isdigit():
+                continue
+            completed_at = stage.get("completed_at")
+            if not completed_at:
+                continue
+            try:
+                ended = datetime.fromisoformat(str(completed_at).replace("Z", "+00:00"))
+                if ended.tzinfo is None:
+                    continue
+                if not (timedelta(0) <= now - ended <= timedelta(days=14)):
+                    continue
+            except ValueError:
+                continue
+            payload = {"task_id": task["task_id"], "run_id": int(run_id), "kind": kind}
+            check = requests.get(EDGE + "/cached_review?" + urlencode(payload),
+                                 timeout=20)
+            check.raise_for_status()
+            existing = check.json()
+            if existing.get("cached") or existing.get("pending"):
+                continue
+            response = requests.post(EDGE + "/submit",
+                                     json={"op": "fetch_artifact", "data": payload},
+                                     timeout=20)
+            if response.status_code == 429:
+                print("[AUDIO PREFETCH] Cloud queue full; remaining items retain their original artifacts")
+                return scheduled
+            response.raise_for_status()
+            scheduled += 1
+            print(f"[AUDIO PREFETCH] queued {kind} review archive for {task['task_id']}")
+    return scheduled
+
+
 def main():
     token = os.environ["GITHUB_TOKEN"]
+    try:
+        preloaded = preload_finished_reviews(token)
+        if preloaded:
+            print(f"[AUDIO PREFETCH] queued {preloaded} durable review archive(s)")
+    except Exception as error:
+        # Review preparation must not block normal site-command processing.
+        print(f"[AUDIO PREFETCH] could not schedule review cache: {type(error).__name__}")
     rows = edge("POST", "/claim", payload={}).get("commands") or []
     print(f"AUDIO web runner: {len(rows)} claim(s); processing queued site requests")
     _step_summary(f"## AUDIO 站內操作：領取 {len(rows)} 筆待辦")
