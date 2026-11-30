@@ -24,24 +24,16 @@ from src.sources.book8 import Book8Source
 # Test-only registration: candidates remain unavailable to production until validated.
 CANDIDATE_ADAPTERS = {a.source_id: a for a in (TwkanSource(), SixKSource(), XszjSource(), MetaNovelSource(), Moon17Source(), Book8Source())}
 
-SAMPLES = {
-    "hjwzw": "https://tw.hjwzw.com/Book/1889",
-    "shuba69": "https://69shuba.com/book/53782/",
-    "czbooks": "https://czbooks.net/n/c37492",
-    "twkan": "https://www.twkan.cc/book/5xqpGOcl46z9RzbASUJWgx.html",
-    "sixk": "https://www.6ksu.app/novel/5050292.html",
-    "xszj": "https://xszj.tw/book/491274",
-    "metanovel": "https://m.metanovel.org/book/480384",
-    "moon17": "https://www.17moon.com/book/8Kk/",
-    "book8": "https://8book.com/novelbooks/168909/",
-}
+# Site-specific adapters own their public regression catalogs.
+SAMPLES = {source_id: adapter.test_book_url for source_id, adapter in SOURCES.items()}
+
 CANDIDATES = {
-    "twkan": ("https://www.twkan.cc/book/5xqpGOcl46z9RzbASUJWgx.html", None),
-    "moon17": ("https://www.17moon.com/book/8Kk/", "https://www.17moon.com/book/8Kk/eHQyA.html"),
-    "book8": ("https://8book.com/novelbooks/168909/", None),
-    "xszj": ("https://xszj.tw/book/491274", "https://xszj.tw/book/491274/chapter-1679186"),
-    "sixk": ("https://www.6ksu.app/novel/5050292.html", None),
-    "metanovel": ("https://m.metanovel.org/book/480384", "https://m.metanovel.org/book/480384/chapter/57083"),
+    "twkan": (SAMPLES["twkan"], None),
+    "moon17": (SAMPLES["moon17"], "https://www.17moon.com/book/8Kk/eHQyA.html"),
+    "book8": (SAMPLES["book8"], None),
+    "xszj": (SAMPLES["xszj"], "https://xszj.tw/book/491274/chapter-1679186"),
+    "sixk": (SAMPLES["sixk"], None),
+    "metanovel": (SAMPLES["metanovel"], "https://m.metanovel.org/book/480384/chapter/57083"),
 }
 
 

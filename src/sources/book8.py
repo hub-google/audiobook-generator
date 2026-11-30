@@ -8,6 +8,8 @@ from .book8_ajax import resolve_reader_ajax
 
 class Book8Source(SourceAdapter):
     source_id = "book8"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://8book.com/novelbooks/168909/"
     version = "5"
     hosts = ("8book.com", "www.8book.com", "v.8book.com", "m.8book.com", "i.8book.com")
     plain_http = True

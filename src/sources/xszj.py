@@ -6,6 +6,8 @@ from .paging import merge_catalog, single_catalog, next_page, read_body
 
 class XszjSource(SourceAdapter):
     source_id = "xszj"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://xszj.tw/book/491274"
     hosts = ("xszj.tw", "www.xszj.tw")
     plain_http = True
     min_interval = 2.0

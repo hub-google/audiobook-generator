@@ -6,6 +6,8 @@ from .base import SourceAdapter, Chapter, SourceParseError
 
 class CZBooksSource(SourceAdapter):
     source_id = "czbooks"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://czbooks.net/n/c37492"
     version = "4"
     # Normal requests returned a real 200 catalog, while curl_cffi received 403.
     # Use the verified ordinary HTTP transport without challenge-solving.

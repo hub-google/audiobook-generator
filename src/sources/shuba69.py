@@ -5,6 +5,8 @@ from .base import SourceAdapter, Chapter, SourceParseError
 
 class Shuba69Source(SourceAdapter):
     source_id = "shuba69"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://69shuba.com/book/88746/"
     version = "4"
     plain_http = True
     user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -176,6 +178,6 @@ class Shuba69Source(SourceAdapter):
         return self.parse_full_novels(response.content, base_url=url)
 
 
-def fetch_69shuba_full_novels(url="https://www.69shuba.com/novels/full"):
+def fetch_69shuba_full_novels(url="https://69shuba.com/novels/full"):
     source = Shuba69Source()
     return source.fetch_full_novels(url)

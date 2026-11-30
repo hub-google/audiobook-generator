@@ -6,6 +6,8 @@ from .paging import catalog_entries, read_body
 
 class SixKSource(SourceAdapter):
     source_id = "sixk"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://www.6ksu.app/novel/5050292.html"
     version = "2"
     min_timeout = 30
     transient_retries = 2

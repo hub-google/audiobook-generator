@@ -5,6 +5,8 @@ from .base import SourceAdapter, Chapter, SourceParseError
 
 class HJWZWSource(SourceAdapter):
     source_id = "hjwzw"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://tw.hjwzw.com/Book/1889"
     version = "2"
     hosts = ("tw.hjwzw.com", "www.hjwzw.com", "hjwzw.com")
     opening_labels = ("黃金屋", "黄金屋")

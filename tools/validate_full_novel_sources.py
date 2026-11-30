@@ -21,17 +21,10 @@ from src.crawler import fetch_chapter_text
 from src.raw_text_normalizer import normalize_scraped_text
 from src.sources import SourceAccessError
 
-NOVELS = {
-    "hjwzw": "https://tw.hjwzw.com/Book/1889",
-    "shuba69": "https://69shuba.com/book/88746/",
-    "czbooks": "https://czbooks.net/n/c37492",
-    "twkan": "https://www.twkan.cc/book/5xqpGOcl46z9RzbASUJWgx.html",
-    "sixk": "https://www.6ksu.app/novel/5050292.html",
-    "xszj": "https://xszj.tw/book/491274",
-    "metanovel": "https://m.metanovel.org/book/480384",
-    "moon17": "https://www.17moon.com/book/8Kk/",
-    "book8": "https://8book.com/novelbooks/168909/",
-}
+# Read each source's regression catalog from its dedicated adapter, never a second list.
+from src.sources.registry import SOURCES
+
+NOVELS = {source_id: adapter.test_book_url for source_id, adapter in SOURCES.items()}
 
 
 def classify(exc):

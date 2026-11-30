@@ -7,6 +7,8 @@ from .moon17_reader import render_article
 
 class Moon17Source(SourceAdapter):
     source_id = "moon17"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://www.17moon.com/book/8Kk/"
     # Invalidate prior RawText fingerprints produced before paragraph-order repair.
     version = "6"
     hosts = ("17moon.com", "www.17moon.com")

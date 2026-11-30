@@ -6,6 +6,8 @@ from .paging import merge_catalog, single_catalog, next_page, read_body
 
 class TwkanSource(SourceAdapter):
     source_id = "twkan"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://www.twkan.cc/book/5xqpGOcl46z9RzbASUJWgx.html"
     version = "3"
     hosts = ("twkan.cc", "www.twkan.cc", "twkan.com", "www.twkan.com")
     plain_http = True

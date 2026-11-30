@@ -6,6 +6,8 @@ from .paging import merge_catalog, single_catalog, next_page, read_body
 
 class MetaNovelSource(SourceAdapter):
     source_id = "metanovel"
+    # Known public catalog used by the source's live/full-book regression tests.
+    test_book_url = "https://m.metanovel.org/book/480384"
     hosts = ("metanovel.org", "www.metanovel.org", "m.metanovel.org")
     plain_http = True
     min_interval = 2.0
