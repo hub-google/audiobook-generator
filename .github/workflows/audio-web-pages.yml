@@ -28,6 +28,7 @@ jobs:
         run: |
           node --check docs/site/app.js
           node --check docs/site/novel-search.js
+          node --check docs/site/draft-cover-info.js
           test -s docs/site/index.html
           test -s docs/site/style.css
       - name: Prepare Python crawler for 69shuba public ranking
@@ -84,6 +85,11 @@ jobs:
                   assert 'type="password"' not in html and 'github-token' not in html, "login UI returned"
                   js=requests.get(url+"bridge.js?verify="+str(time.time_ns()),timeout=20)
                   assert js.status_code==200 and "trackSubmitted" in js.text, "site bridge is stale"
+                  draft_js=requests.get(url+"draft-cover-info.js?verify="+str(time.time_ns()),timeout=20)
+                  assert draft_js.status_code==200, "deployed Prompt cache dialog missing"
+                  assert hashlib.sha256(draft_js.content).digest()==hashlib.sha256(
+                      Path("docs/site/draft-cover-info.js").read_bytes()).digest(), "deployed Prompt dialog differs from this commit"
+                  assert "lookupVerified" in draft_js.text and "cover-stages/" in draft_js.text, "Prompt no-rerun guard missing"
                   # Formal-site proof for H21/H23 (not just local mocked Chromium).
                   assert 'id="review-manage-patterns"' in html, "deployed H21 keyword manager missing"
                   review_js=requests.get(url+"review-inspector.js?verify="+str(time.time_ns()),timeout=20)
