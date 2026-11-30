@@ -185,7 +185,7 @@ def run_crawler_worker(config, chapters, start_global_idx=1, exact_indices=None)
                 # A website's 401/403/429 is an explicit denial or rate limit.
                 # Recreating sessions and hammering the same URL cannot fix it;
                 # report the restriction once and leave the task for review.
-                if any(f"HTTP {code}" in str(e) for code in (401, 403, 429)):
+                if any(f"HTTP {code}" in str(e) for code in (400, 401, 403, 429)):
                     logging.error(
                         "[Crawler Worker] Chapter %d blocked by origin; no automated retry: %s",
                         global_idx, e,
