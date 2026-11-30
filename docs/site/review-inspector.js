@@ -232,6 +232,15 @@
   return {task_id:taskId,raw_fingerprint:report.raw_fingerprint};
  };
  let reviewLoadGeneration=0;
+ // Gemini's saved summary is separated by labelled Chinese fields.
+ // Display it as paragraphs without altering GitHub data or calling Gemini.
+ function formatBookIntroduction(value){
+  return String(value||"")
+   .replace(/\\r\\n|\\n|\\r/g,"\n")
+   .replace(/；(?=(?:作者|類型|故事簡介|主角|世界觀|核心劇情|代表元素|避免畫錯)：)/g,"\n\n")
+   .trim();
+ }
+
  // Present persisted book analysis without starting an AI run or fetching a ZIP.
  async function loadSavedCoverInfo(selected,sourceUrl,expectedTitle){
   if(!sourceUrl)return;
@@ -245,9 +254,9 @@
      // Explicitly distinguish the successful original intro from a final
      // cross-checked cover analysis. Do not infer plot facts not in the cache.
      text($("review-cover-analysis"),
-      "已產出：Gemini 小說介紹（第一階段）\\n資料保存時間："+early.saved_at+
-      "\\n\\n"+early.introduction+
-      "\\n\\n註：以上為 Gemini 原始介紹，尚未完成後續考據／視覺分析，內容需人工核實。");
+      "已產出：Gemini 小說介紹（第一階段）\n資料保存時間："+early.saved_at+
+      "\n\n"+formatBookIntroduction(early.introduction)+
+      "\n\n註：以上為 Gemini 原始介紹，尚未完成後續考據／視覺分析，內容需人工核實。");
      $("review-cover-analysis").classList.remove("is-unavailable");
      const coverOk=!!coverEvidence;
      if(!coverOk)text($("review-cover-status"),
