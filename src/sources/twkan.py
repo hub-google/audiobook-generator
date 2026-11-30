@@ -9,7 +9,11 @@ class TwkanSource(SourceAdapter):
     version = "3"
     hosts = ("twkan.cc", "www.twkan.cc", "twkan.com", "www.twkan.com")
     plain_http = True
-    min_interval = 2.0
+    # Whole-book crawl got HTTP 400 after 20 consecutive successful chapters;
+    # use a cautious rate and stop on a server denial rather than amplifying it.
+    max_parallel = 1
+    min_interval = 5.0
+    treat_http_400_as_restriction = True
 
     def book_id(self, url):
         m = re.fullmatch(r"/(?:book|chapter)/([A-Za-z0-9]+)(?:/[A-Za-z0-9]+)?\.html", urlsplit(url).path)
