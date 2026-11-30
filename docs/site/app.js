@@ -35,9 +35,15 @@ async function request(path,options={}){
  return type.includes("json")?response.json():response;
 }
 async function readQueue(){
- const url="/contents/"+QUEUE_PATH+"?ref="+QUEUE_BRANCH;
- try{const file=await request(url);return{data:JSON.parse(fromB64(file.content)),sha:file.sha};}
- catch(e){if(e.status===404)return{data:{schema_version:3,revision:0,updated_at:new Date().toISOString(),queue:[],completed:[]},sha:null};throw e;}
+  // Read the public queue without consuming GitHub's unauthenticated REST quota.
+  const url="https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+"/"+QUEUE_PATH+
+    "?_="+Date.now();
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok)throw Error("公開佇列讀取失敗 HTTP "+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.queue)||!Array.isArray(data.completed)||
+     !Number.isSafeInteger(data.revision))throw Error("GitHub 佇列內容不完整");
+  return {data,sha:null};
 }
 function queueTasks(){return Array.isArray(queue?.queue)?queue.queue:[];}
 /* Show a submitted book immediately without pretending GitHub has already accepted it. */
@@ -194,7 +200,7 @@ let guiVerification=new Map();
 }
 async function refresh(){
  try{const res=await readQueue();queue=res.data;queueSha=res.sha;renderQueue();
-  try{const data=await request("/actions/runs?per_page=35");latestRuns=data.workflow_runs||[];renderRuns();renderGuiVerification();}catch(error){notice("Actions 紀錄載入失敗："+error.message,"error");}
+  try{const data=await request("/actions/runs?per_page=35");latestRuns=data.workflow_runs||[];renderRuns();renderGuiVerification();}catch(error){latestRuns=[];renderRuns();renderGuiVerification();/* Optional Actions listing must not hide a valid queue. */}
   renderRanking();
   $("connection-pill").textContent="雲端已同步";$("connection-pill").className="pill ok";
  }catch(e){notice("同步失敗："+e.message,"error");}
