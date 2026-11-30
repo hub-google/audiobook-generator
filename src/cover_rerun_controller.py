@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+import re
 from dataclasses import dataclass
 
 import requests
@@ -83,6 +84,18 @@ def decide_rerun(run: dict, jobs: list[dict]) -> RerunDecision:
     return RerunDecision(True, failed_job_ids=failed_ids, reason="failed_cover_jobs")
 
 
+def gemini_daily_quota_exhausted(log_text: str) -> bool:
+    """Only stop native reruns when Gemini reports daily Free-tier exhaustion."""
+    text = str(log_text or "")
+    return (
+        bool(re.search(r"Gemini HTTP 429", text, re.IGNORECASE))
+        and bool(re.search(
+            r"free_tier_requests|per day limit exceeded|daily quota",
+            text, re.IGNORECASE,
+        ))
+    )
+
+
 class GitHubActions:
     def __init__(self, repository: str, token: str):
         self.base_url = f"https://api.github.com/repos/{repository}"
@@ -108,6 +121,14 @@ class GitHubActions:
         )
         response.raise_for_status()
         return response.json().get("jobs", [])
+
+    def get_job_logs(self, job_id: int) -> str:
+        response = requests.get(
+            f"{self.base_url}/actions/jobs/{job_id}/logs",
+            headers=self.headers, timeout=30,
+        )
+        response.raise_for_status()
+        return response.text[-80000:]
 
     def rerun_failed_jobs(self, run_id: str) -> None:
         response = requests.post(
@@ -150,6 +171,18 @@ def run_controller(client: GitHubActions, run_id: str) -> str:
             print(f"No cover rerun needed for Run {run_id}: {decision.reason}.", flush=True)
             return decision.reason
 
+        # A daily free-tier quota is not fixed by rerunning immediately.
+        # Keep the completed upstream introduction and TXT Artifacts intact.
+        for job_id in decision.failed_job_ids:
+            try:
+                if gemini_daily_quota_exhausted(client.get_job_logs(job_id)):
+                    print(f"Gemini daily free-tier quota exhausted for Run {run_id}; "
+                          "no automatic cover rerun will be requested.", flush=True)
+                    return "gemini_daily_quota_exhausted"
+            except requests.RequestException as exc:
+                print(f"Could not inspect cover job {job_id} logs: {exc}", flush=True)
+                # If logs are unavailable, preserve existing retry behavior;
+                # never mistake missing evidence for a successful cover.
         client.rerun_failed_jobs(run_id)
         rerun_count += 1
         print(

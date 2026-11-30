@@ -29,6 +29,26 @@ class CoverRerunControllerTests(unittest.TestCase):
         self.assertEqual(decision.failed_job_ids, (102,))
         self.assertEqual(failed_cover_job_ids(jobs), (102,))
 
+    def test_controller_stops_on_confirmed_gemini_daily_free_tier_exhaustion(self):
+        from src.cover_rerun_controller import gemini_daily_quota_exhausted
+        logs = ("Gemini HTTP 429: You exceeded your current quota. "
+                "Quota exceeded for metric: generate_content_free_tier_requests, "
+                "description: Generate content requests per day limit exceeded.")
+        self.assertTrue(gemini_daily_quota_exhausted(logs))
+        self.assertFalse(gemini_daily_quota_exhausted("Gemini HTTP 503: high demand"))
+        client = Mock()
+        client.get_run.return_value = {
+            "status": "completed", "conclusion": "failure",
+            "name": "【封面與Gemini】book", "run_attempt": 1,
+        }
+        client.get_jobs.return_value = [
+            {"id": 102, "name": "🧠 Generate Gemini cover information", "conclusion": "failure"},
+        ]
+        client.get_job_logs.return_value = logs
+        outcome = run_controller(client, "123")
+        self.assertEqual(outcome, "gemini_daily_quota_exhausted")
+        client.rerun_failed_jobs.assert_not_called()
+
     def test_controller_reruns_immediately_after_each_completed_attempt(self):
         client = Mock()
         client.get_run.side_effect = [
@@ -40,6 +60,7 @@ class CoverRerunControllerTests(unittest.TestCase):
             [{"id": 102, "name": "🧠 Generate Gemini cover information", "conclusion": "failure"}],
             [],
         ]
+        client.get_job_logs.return_value = "Gemini HTTP 503: high demand"
 
         with unittest.mock.patch("src.cover_rerun_controller.time.sleep"):
             outcome = run_controller(client, "123")
