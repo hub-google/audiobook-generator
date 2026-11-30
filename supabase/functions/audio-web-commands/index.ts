@@ -287,7 +287,7 @@ async function cleanupDuplicateArtifacts(req) {
 async function downloadCover(req) {
  await runnerOf(req);
  const key=new URL(req.url).searchParams.get("key")||"";
- if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
+ if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key)) throw Object.assign(new Error("封面名稱錯誤"),{status:400});
  const {data,error}=await admin.storage.from(buckets).download(key);
  if(error||!data)throw Object.assign(new Error("找不到封面"),{status:404});
  return new Response(data,{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store"}});
