@@ -266,7 +266,9 @@
   const task=[...queueTasks(),...(queue?.completed||[])].find(t=>t.task_id===selected);
   if(!task)throw Error("找不到待審核小說");
   const requestedKinds=mode==="cover"?["cover"]:mode==="text"?["scrape"]:["scrape","cover"];
-  const kinds=requestedKinds.filter(k=>Boolean(k==="cover"?task.cover_run_id:task.scrape_run_id));
+  const kinds=requestedKinds.filter(k=>(
+   task.stages?.[k]?.status==="completed"&&
+   Boolean(k==="cover"?task.cover_run_id:task.scrape_run_id)));
   const missingKinds=requestedKinds.filter(k=>!kinds.includes(k));
   // Inspect available TXT even if the cover is still running (and vice versa).
   // Approval remains blocked by the independent TXT + cover evidence checks.
@@ -282,7 +284,7 @@
     }catch(_error){/* Keep the per-task snapshot while Profile is temporarily unavailable. */}
    }
    if(!valid())return;
-   if(!kinds.length)throw Error("目前沒有可讀取的 TXT 或封面 Run，請同步雲端佇列後再試");
+   if(!kinds.length)throw Error("本書 TXT／封面尚未成功完成；失敗階段沒有審核資料，請先處理雲端工作錯誤");
    text(indicator,"正在由雲端讀取本書已完成的 TXT／封面審核資料…");
    const sources=await Promise.all(kinds.map(async k=>{
     const runId=k==="cover"?task.cover_run_id:task.scrape_run_id;
@@ -314,7 +316,7 @@
    const errors=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"未知錯誤");
    if(errors.length)throw Error(errors.join("；"));
    text(indicator,missingKinds.length
-    ?"已載入現有審核資料；"+missingKinds.map(k=>k==="scrape"?"TXT":"封面").join("、")+"尚無 Run，完成後可按「重新載入」，目前不得啟動後製。"
+    ?"已載入現有審核資料；"+missingKinds.map(k=>k==="scrape"?"TXT":"封面").join("、")+"尚未成功完成，修復後才可載入，目前不得啟動後製。"
     :"已自動載入本書 TXT／封面審核資料；可檢查候選詞句與 Raw／Clean。");
   }catch(error){
    if(valid())text(indicator,"自動載入失敗："+error.message+"。可按「重新載入」，若 TXT 工作失敗請先返回佇列重新排程。");
@@ -357,9 +359,11 @@
   $("review-cover-link").href="https://github.com/"+REPO+"/actions/runs/"+t.cover_run_id;
   renderCandidates();renderText();
   text($("review-auto-status"),"正在自動讀取本書 GitHub Actions 審核結果…");
-   const ready=kind==="cover"?!!t.cover_run_id:kind==="text"?!!t.scrape_run_id:!!(t.cover_run_id||t.scrape_run_id);
+   const ready=kind==="cover"?t.stages?.cover?.status==="completed":
+    kind==="text"?t.stages?.scrape?.status==="completed":
+    t.stages?.cover?.status==="completed"||t.stages?.scrape?.status==="completed";
   if(ready)void loadCloudReview().catch(e=>text($("review-auto-status"),"載入失敗："+e.message));
-   else{text($("review-auto-status"),kind==="cover"?"封面尚無 Run；可同步後按「重新載入」。":"本書 TXT 尚無 Run；可同步後按「重新載入」。");$("review-auto-load").disabled=false;}
+   else{text($("review-auto-status"),kind==="cover"?"封面尚未成功完成；失敗時不會重複要求不存在的審核檔案。":"本書 TXT 尚未成功完成；失敗時不會重複要求不存在的審核檔案。");$("review-auto-load").disabled=false;}
  };
  function setTextTab(tab){$("gui-candidate-pane").classList.toggle("hidden",mode==="text"&&tab!=="candidates");$("gui-raw-pane").classList.toggle("hidden",mode==="text"&&tab!=="raw");$("gui-text-candidates-tab").setAttribute("aria-pressed",String(tab==="candidates"));$("gui-text-raw-tab").setAttribute("aria-pressed",String(tab==="raw"));}
  function setCoverTab(tab){$("gui-cover-analysis-panel").classList.toggle("hidden",tab!=="analysis");$("gui-cover-prompt-panel").classList.toggle("hidden",tab!=="prompt");$("gui-cover-analysis-tab").setAttribute("aria-pressed",String(tab==="analysis"));$("gui-cover-prompt-tab").setAttribute("aria-pressed",String(tab==="prompt"));}
