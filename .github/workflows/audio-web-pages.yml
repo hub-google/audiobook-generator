@@ -103,3 +103,14 @@ jobs:
                   if i==17:raise SystemExit("LIVE AUDIO PAGES FAILED: "+error)
                   time.sleep(5)
           PY
+      - name: "正式網站瀏覽器實測｜真實火影任務 TXT／封面及審核"
+        run: |
+          python -m pip install -q playwright
+          python -m tools.verify_audio_live_status
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: audio-real-site-queue-review-screenshots
+          path: ui-test-screenshots/audio-live-*.png
+          if-no-files-found: warn
+          retention-days: 7
