@@ -198,3 +198,26 @@ def test_shuba_discovery_urls_use_reachable_bare_host():
     src = Shuba69Source()
     assert src.catalog_url("https://www.69shuba.com/book/29590/") == "https://69shuba.com/book/29590/"
     assert src.get_referer("https://69shuba.com/txt/29590/10") == "https://69shuba.com/book/29590/"
+
+
+def test_shuba_legacy_www_chapter_uses_canonical_bare_host():
+    from src.sources.shuba69 import Shuba69Source
+    source = Shuba69Source()
+    seen = []
+    def stub(url):
+        seen.append(url)
+        return '<html><h1>第71章</h1><div class="txtnav">小說正文內容足夠長，用於確認舊站網址轉換後仍可讀取正確章節。</div></html>'
+    title, chapter = source.load_chapter("https://www.69shuba.com/txt/88746/40036109", stub)
+    assert seen == ["https://69shuba.com/txt/88746/40036109"]
+    assert title == "第71章"
+    assert "正文" in chapter
+
+
+def test_shuba_canonical_url_not_renamed():
+    from src.sources.shuba69 import Shuba69Source
+    source = Shuba69Source()
+    seen = []
+    source.load_chapter("https://69shuba.com/txt/88746/40036109?test=1",
+                        lambda url: seen.append(url) or
+                        '<html><h1>Title</h1><div class="txtnav">Valid text for this sample chapter</div></html>')
+    assert seen == ["https://69shuba.com/txt/88746/40036109?test=1"]
