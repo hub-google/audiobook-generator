@@ -79,10 +79,24 @@ def inspect_site(browser):
         cover_status = page.locator("#review-auto-status").inner_text()
         assert "封面 Run #46339928887 失敗" in cover_status, cover_status
         assert "TXT 已完成" in cover_status, cover_status
+        analysis = page.locator("#review-cover-analysis").inner_text()
+        prompt = page.locator("#review-cover-prompt").inner_text()
+        cover_img = page.locator("#review-cover-status").inner_text()
+        assert "封面資訊產生失敗" in analysis and "HTTP 429" in analysis, analysis
+        assert "HF Prompt 產生失敗" in prompt, prompt
+        assert "封面圖片製作失敗" in cover_img, cover_img
+        assert page.locator("#review-copy-prompt").is_disabled(), "Empty prompt must not be copyable"
+        assert page.locator("#review-load-status").is_hidden(), "TXT loading notice must not appear inside cover-only review"
+        assert "尚未載入" not in analysis and "尚未載入" not in prompt, "Misleading blank state"
+        page.locator("#gui-cover-prompt-tab").click()
+        assert page.locator("#review-cover-prompt").is_visible(), "HF Prompt tab did not open"
+        page.locator("#gui-cover-analysis-tab").click()
+        assert page.locator("#review-cover-analysis").is_visible(), "Cover analysis tab did not open"
         page.screenshot(path=str(OUTPUT / "audio-live-cover-status.png"), full_page=True)
         print("LIVE_QUEUE_UI_PASS " + json.dumps({
             "page": page.url, "status": status, "detail": detail,
             "txt_review": loaded[:160], "cover_status": cover_status[:230],
+            "analysis": analysis[:220], "prompt": prompt[:180],
             "javascript_errors": errors,
         }, ensure_ascii=False), flush=True)
         return {"queue": status, "txt": detail, "txt_review": "PASS", "cover": "FAILURE_SHOWN_CORRECTLY"}

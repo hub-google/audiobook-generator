@@ -195,6 +195,7 @@
   coverEvidence={task_id:selectedTask,cover_sha256:m.cover_sha256,
     prompt_sha256:m.prompt_sha256};
   text($("review-cover-status"),"已核對封面任務 "+selectedTask+" 與兩份 SHA-256 指紋");
+  $("review-copy-prompt").disabled=!state.prompt.trim();
   const task=[...queueTasks(),...(queue?.completed||[])].find(t=>t.task_id===selectedTask);$("gui-replace-cover").disabled=task?.workflow_phase!=="preflight";
  }
  async function loadReviewFiles(files){
@@ -250,7 +251,8 @@
      analysis:data.analysis,visual_brief:data.visual_brief||{}
    },null,2));
    text($("review-cover-prompt"),state.prompt);
-   text($("review-cover-status"),"已直接讀取本書已儲存的小說分析與 HF Prompt；封面圖片仍依 Manifest 核驗。");
+   $("review-copy-prompt").disabled=!state.prompt.trim();
+   text($("review-cover-status"),"已載入本書已儲存的小說分析與 HF Prompt；封面圖片尚需獨立驗證 Manifest。");
   }catch(_error){ /* Cloud review ZIP can still be loaded normally. */ }
  }
 
@@ -307,6 +309,7 @@
      $("review-cover-preview").src=coverUrl;$("review-cover-preview").hidden=false;
      state.prompt=String(index.prompt||"");
      text($("review-cover-prompt"),state.prompt);
+     $("review-copy-prompt").disabled=!state.prompt.trim();
      text($("review-cover-analysis"),JSON.stringify(index.brief||{},null,2));
      coverEvidence={task_id:selected,cover_sha256:index.cover_sha256,prompt_sha256:index.prompt_sha256};
      text($("review-cover-status"),"GitHub 封面縮圖已驗證 SHA-256；原圖僅在 Artifact，正式核准由後端核驗原圖 Manifest。");
@@ -322,6 +325,29 @@
    if(valid())text(indicator,"GitHub 審核索引尚不可讀："+error.message+
     "。可從小說進度查看原始 GitHub Actions Artifacts。");
   }finally{if(valid())button.disabled=false;}
+ }
+ // A missing product is not an unloaded page. Give every empty field a concrete
+ // stage result and never enable actions on an empty AI prompt.
+ function coverEmptyState(task){
+  const stage=task.stages?.cover||{};
+  const failed=stage.status==="failed";
+  const running=["running","dispatching"].includes(stage.status);
+  const message=failed?
+   "封面資訊產生失敗（Run #"+(task.cover_run_id||"—")+"）："+
+   (stage.failure_detail||stage.reason||"GitHub 封面工作失敗")+
+   "。目前沒有產生可審核的小說介紹、視覺分析與 HF Prompt。":
+   running?"封面工作正在執行（Run #"+(task.cover_run_id||"—")+"），尚無已完成的結果。":
+   "封面資訊尚未完成製作，因此目前沒有可審核的小說介紹或視覺分析。";
+  text($("review-cover-analysis"),message);
+  text($("review-cover-prompt"),failed?
+   "HF Prompt 產生失敗：尚無可使用的生圖指令。":
+   running?"HF Prompt 製作中，尚無可使用的生圖指令。":
+   "HF Prompt 尚未產生。");
+  text($("review-cover-status"),failed?
+   "封面圖片製作失敗，目前沒有可驗證的封面 Manifest。可改用「選擇圖片／更換封面」手動補圖，但不會因此偽造 AI 分析或 Prompt。":
+   running?"封面圖製作中，尚無可核驗的 Manifest。":
+   "封面圖片尚未完成製作，尚無可驗證的 Manifest。");
+  $("review-copy-prompt").disabled=true;
  }
  const original=window.openReview;
  window.openReview=function(id,kind="combined"){
@@ -349,13 +375,17 @@
   $("review-auto-load").disabled=false;setTextTab("candidates");setCoverTab("analysis");
   for(const field of ["review-report-file","review-cover-file","review-drop-files","review-search"])$(field).value="";
   $("review-kind").value="";$("review-state").value="";
-  $("review-chapter").replaceChildren(new Option("尚未載入",""));
-  text($("review-load-status"),"正在等待本書 TXT 審核報告，完成後自動顯示候選詞句與原文。");
+  $("review-chapter").replaceChildren(new Option("請先選擇一章",""));
+  $("review-load-status").classList.toggle("hidden",kind==="cover");
+  if(kind!=="cover")text($("review-load-status"),t.stages?.scrape?.status==="completed"?
+   "TXT 已完成；正在讀取本書既有審核索引（不重新抓取）。":
+   "TXT 尚未完成，尚無可審核的文字報告。");
   if(coverUrl){URL.revokeObjectURL(coverUrl);coverUrl=null;}
   $("review-cover-preview").hidden=true;
-  text($("review-cover-analysis"),"尚未載入");text($("review-cover-prompt"),"尚未載入");
-  text($("review-cover-status"),"尚未核對封面 Manifest");
-   void loadSavedCoverInfo(id,t.catalog_url,t.book_title||"");
+  coverEmptyState(t);
+  // Recover existing per-book analysis if it was actually saved. A failed Run
+  // must not turn missing data into a simulated Gemini success.
+  void loadSavedCoverInfo(id,t.catalog_url,t.book_title||"");
   $("review-scrape-link").href="https://github.com/"+REPO+"/actions/runs/"+t.scrape_run_id;
   $("review-cover-link").href="https://github.com/"+REPO+"/actions/runs/"+t.cover_run_id;
   renderCandidates();renderText();
@@ -425,7 +455,10 @@
   $("review-manual-pattern").addEventListener("keydown",e=>{
    if(e.key==="Enter"){e.preventDefault();$("review-add-manual").click();}
   });
-  $("review-copy-prompt").addEventListener("click",()=>navigator.clipboard.writeText(state.prompt).then(()=>notice("已複製 HF Prompt")).catch(e=>notice(e.message,"error")));
+  $("review-copy-prompt").addEventListener("click",()=>{
+   if(!state.prompt.trim())return notice("HF Prompt 尚未產生，無可複製的內容","error");
+   return navigator.clipboard.writeText(state.prompt).then(()=>notice("已複製 HF Prompt")).catch(e=>notice(e.message,"error"));
+  });
   $("review-save-only").addEventListener("click",()=>{
    try{
     if(!taskId)throw Error("尚未選取小說");
