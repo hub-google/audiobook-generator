@@ -13,6 +13,19 @@ class Shuba69Source(SourceAdapter):
     min_interval = 0.5
     worker_start_jitter = (2, 5)
 
+    def load_chapter(self, url, fetch):
+        """Read older saved www chapter URLs from the canonical bare host.
+
+        Previous GitHub workflow snapshots persisted www.69shuba.com URLs,
+        while new catalog results already prefer 69shuba.com. Preserve the
+        chapter path, identifier and query; do not change stored queue identity.
+        """
+        parts = urlsplit(url)
+        if parts.hostname == "www.69shuba.com":
+            url = urlunsplit((parts.scheme, "69shuba.com", parts.path,
+                             parts.query, parts.fragment))
+        return super().load_chapter(url, fetch)
+
     def book_id(self, url):
         match = re.search(r'/(?:book|txt)/(\d+)', urlsplit(url).path, re.I)
         if not match:
