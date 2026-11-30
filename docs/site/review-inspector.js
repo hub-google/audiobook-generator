@@ -239,6 +239,21 @@
    const canonical=new URL(sourceUrl);canonical.hash="";
    canonical.protocol=canonical.protocol.toLowerCase();
    canonical.hostname=canonical.hostname.toLowerCase();
+   if(typeof window.audioReadSavedCoverStage==="function"){
+    const early=await window.audioReadSavedCoverStage(sourceUrl,expectedTitle).catch(()=>null);
+    if(early?.introduction&&taskId===selected&&$("review-dialog").open&&!coverEvidence){
+     // Explicitly distinguish the successful original intro from a final
+     // cross-checked cover analysis. Do not infer plot facts not in the cache.
+     text($("review-cover-analysis"),
+      "已產出：Gemini 小說介紹（第一階段）\\n資料保存時間："+early.saved_at+
+      "\\n\\n"+early.introduction+
+      "\\n\\n註：以上為 Gemini 原始介紹，尚未完成後續考據／視覺分析，內容需人工核實。");
+     $("review-cover-analysis").classList.remove("is-unavailable");
+     const coverOk=!!coverEvidence;
+     if(!coverOk)text($("review-cover-status"),
+      "小說介紹已載入；封面正式視覺分析與圖片尚未完成。可先檢查介紹內容，再處理失敗的封面步驟。");
+    }
+   }
    if(typeof window.audioReadSavedCoverInfo!=="function")return;
    const data=await window.audioReadSavedCoverInfo(sourceUrl),meta=data?._audio_cache;
    if(!data?.prompt||!data?.analysis||(meta?.book_title&&meta.book_title!==expectedTitle))return;

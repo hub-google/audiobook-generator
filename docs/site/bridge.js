@@ -163,6 +163,25 @@
   }
   throw Error("雲端檔案仍未完成，請至站內「查看操作狀態」繼續檢查");
  };
+
+ window.audioReadSavedCoverStage=async function(sourceUrl,bookTitle,stage="introduction"){
+  // A succeeded early Gemini stage is real output even if the downstream
+  // cover/prompt job later fails. Show it without relabeling it as reviewed.
+  if(stage!=="introduction")throw Error("不支援的封面資料階段");
+  const u=new URL(sourceUrl);u.hash="";u.protocol=u.protocol.toLowerCase();u.hostname=u.hostname.toLowerCase();
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.href)));
+  const key=[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,16);
+  const response=await fetch("https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+    "/cover-stages/"+key+"/"+stage+".json?_="+Date.now(),{cache:"no-store"});
+  if(response.status===404)return null;
+  if(!response.ok)throw Error("GitHub Gemini 小說介紹快取 HTTP "+response.status);
+  const record=await response.json(),meta=record?._audio_stage||{};
+  if(meta.schema_version!==1||meta.stage!==stage||meta.catalog_url!==u.href||
+    meta.book_title!==bookTitle||!record.data||
+    typeof record.data.introduction!=="string"||record.data.introduction.trim().length<100)
+   throw Error("GitHub Gemini 小說介紹快取身分或內容不符");
+  return {introduction:record.data.introduction,saved_at:meta.saved_at,source:"gemini_first_pass"};
+ };
  window.audioGitHubReview=async function(taskId,runId,kind){
   if(!/^book-[0-9]{8}-[0-9a-f]{8}$/.test(String(taskId))||
      !Number.isSafeInteger(Number(runId))||!["scrape","cover"].includes(kind))

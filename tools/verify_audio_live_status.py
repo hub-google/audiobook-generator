@@ -79,17 +79,25 @@ def inspect_site(browser):
         cover_status = page.locator("#review-auto-status").inner_text()
         assert "封面 Run #46339928887 失敗" in cover_status, cover_status
         assert "TXT 已完成" in cover_status, cover_status
+        # The intro job SUCCEEDED and left a real GitHub stage cache; it must
+        # be visible even when the later cover analysis FAILED.
+        page.wait_for_function("""() => {
+          const text=document.querySelector('#review-cover-analysis')?.textContent||'';
+          return text.includes('已產出：Gemini 小說介紹（第一階段）');
+        }""", timeout=20000)
         analysis = page.locator("#review-cover-analysis").inner_text()
         prompt = page.locator("#review-cover-prompt").inner_text()
         cover_img = page.locator("#review-cover-status").inner_text()
-        assert "封面資訊產生失敗" in analysis and "HTTP 429" in analysis, analysis
+        assert "已產出：Gemini 小說介紹（第一階段）" in analysis, analysis
+        assert "故事簡介" in analysis and "世界觀" in analysis, analysis
+        assert "內容需人工核實" in analysis, "Missing provisional provenance warning"
         assert "HF Prompt 產生失敗" in prompt, prompt
-        assert "封面圖片製作失敗" in cover_img, cover_img
+        assert "小說介紹已載入" in cover_img, cover_img
         assert page.locator("#review-copy-prompt").is_disabled(), "Empty prompt must not be copyable"
         assert page.locator("#review-load-status").is_hidden(), "TXT loading notice must not appear inside cover-only review"
         assert "尚未載入" not in analysis and "尚未載入" not in prompt, "Misleading blank state"
         assert page.locator("#review-cover-analysis").evaluate(
-            "(el) => el.getBoundingClientRect().height") < 200, "Unsuccessful cover must not display an oversized blank result panel"
+            "(el) => el.getBoundingClientRect().height") > 200, "Real Gemini introduction did not render"
         page.locator("#gui-cover-prompt-tab").click()
         assert page.locator("#review-cover-prompt").is_visible(), "HF Prompt tab did not open"
         page.locator("#gui-cover-analysis-tab").click()
