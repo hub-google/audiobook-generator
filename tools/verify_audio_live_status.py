@@ -81,14 +81,9 @@ def inspect_site(browser):
         page.locator("#gui-cover-review").click()
         page.locator("#review-dialog").wait_for(state="visible", timeout=12000)
         cover_status = page.locator("#review-auto-status").inner_text()
-        # The cover may be running, failed, or ready during this live check.
-        # Report what is actually shown without asserting a stale run number.
-        if expected["cover"] != "✓":
-            page.wait_for_function("""() => {
-              const v=document.querySelector('#review-cover-analysis')?.textContent||'';
-              return v.includes('已產出：Gemini 小說介紹') ||
-                     v.includes('封面分析') || v.includes('尚未') || v.includes('失敗');
-            }""", timeout=25000)
+        # The queue may still show a stale running status after its prior cover
+        # attempt, but the persistent source-reviewed HF prompt is authoritative.
+        # Do not wait for an obsolete 'Gemini introduction' transient state.
         # For this known novel, the final original-chapter-reviewed HF prompt
         # must now be available in the deployed website without a Gemini run.
         page.wait_for_function("""() => {
