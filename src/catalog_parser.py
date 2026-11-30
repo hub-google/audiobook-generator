@@ -514,6 +514,9 @@ def generate_config_yaml(catalog_url, start_chap=1, end_chap=10, output_path="co
     config_data = {
         "source_schema_version": 1,
         "needs_browser_scrape": bool(res.get("needs_browser_scrape", False)),
+        # Carry the adapter's site capacity through to GitHub's scrape matrix.
+        # Previously dropped: all scrape jobs silently fell back to 17 runners.
+        "source_max_parallel": int(res.get("source_max_parallel", 17)),
         "source_fingerprint": fingerprint,
         "source_id": res.get("source_id", ""),
         "parser_version": res.get("parser_version", ""),
