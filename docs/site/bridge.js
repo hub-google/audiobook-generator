@@ -472,7 +472,23 @@
       catalog.chapter_titles?.length!==catalog.total_chapters||
       catalog.chapter_parts?.length!==catalog.total_chapters||
       !catalog.catalog_identity)return null;
-   return {...catalog,requested_url:url};
+   // Chapter names are immutable source data; restore the latest mutable
+   // book profile separately so cached catalogs do not erase user edits.
+   let defaults=catalog.profile_defaults||{};
+   try{
+    const saved=await fetch("https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+      "/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
+    if(saved.ok){
+     const profiles=await saved.json(),profile=profiles.books?.[key];
+     if(profile&&await savedCatalogKey(profile.catalog_url)===key)
+      defaults={
+       chapter_title_overrides:profile.chapter_title_overrides||{},
+       chapter_normalized_number_overrides:profile.chapter_normalized_number_overrides||{},
+       duplicate_detection:profile.duplicate_detection||{}
+      };
+    }
+   }catch(_error){/* Keep valid catalog defaults when profiles are offline. */}
+   return {...catalog,requested_url:url,profile_defaults:defaults};
   }catch(_error){return null;}
  }
  function applyCatalog(data,url){
