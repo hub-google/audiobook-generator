@@ -102,6 +102,28 @@ class GitHubActions:
         response.raise_for_status()
         return response.json().get("jobs", [])
 
+    def has_site_rate_limit(self, failed_job_ids: tuple[int, ...]) -> bool:
+        """Do not instantly repeat explicit 400/429 source restrictions.
+
+        Job logs are already hosted by the existing Run. This check neither
+        mutates the source nor creates a second persistence system.
+        """
+        for job_id in failed_job_ids:
+            try:
+                response = requests.get(
+                    f"{self.base_url}/actions/jobs/{job_id}/logs",
+                    headers=self.headers,
+                    timeout=30,
+                )
+                response.raise_for_status()
+            except requests.RequestException as error:
+                print(f"Could not inspect scraper job {job_id} for limits: {error}", flush=True)
+                continue
+            tail = response.text[-100_000:]
+            if "來源存取受限 HTTP 429" in tail or "來源存取受限 HTTP 400" in tail:
+                return True
+        return False
+
     def rerun_failed_jobs(self, run_id: str) -> None:
         response = requests.post(
             f"{self.base_url}/actions/runs/{run_id}/rerun-failed-jobs",
@@ -142,6 +164,12 @@ def run_controller(client: GitHubActions, run_id: str) -> str:
                 return "needs_attention"
             print(f"No scraper rerun needed for Run {run_id}: {decision.reason}.", flush=True)
             return decision.reason
+
+        if client.has_site_rate_limit(decision.failed_job_ids):
+            print(f"Run {run_id} returned source HTTP 400/429; "
+                  "pausing native retries to respect the site's request restrictions.",
+                  flush=True)
+            return "source_rate_limited"
 
         client.rerun_failed_jobs(run_id)
         rerun_count += 1
