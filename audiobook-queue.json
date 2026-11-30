@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1165,
-  "updated_at": "2026-11-30T02:16:42.108539+00:00",
+  "revision": 1166,
+  "updated_at": "2026-11-30T02:17:10.294226+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -240,24 +240,26 @@
         220,
         221
       ],
-      "status": "queued",
+      "status": "dispatching",
       "workflow_phase": "preflight",
       "stages": {
         "scrape": {
-          "status": "pending",
+          "status": "dispatching",
           "run_id": null,
           "run_attempt": 0,
           "reason": null,
           "completed_at": null,
-          "failure_detail": "69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗"
+          "failure_detail": "69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗",
+          "dispatched_at": "2026-11-30T02:17:10.281338+00:00"
         },
         "cover": {
-          "status": "pending",
+          "status": "dispatching",
           "run_id": null,
           "run_attempt": 0,
           "reason": null,
           "completed_at": null,
-          "failure_detail": "Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）"
+          "failure_detail": "Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）",
+          "dispatched_at": "2026-11-30T02:17:10.281342+00:00"
         },
         "processing": {
           "status": "pending",
@@ -297,7 +299,7 @@
         "total": 0
       },
       "created_at": "2026-11-25T15:37:07.200948+00:00",
-      "updated_at": "2026-11-25T15:38:13.066751+00:00",
+      "updated_at": "2026-11-30T02:17:10.294199+00:00",
       "book_profile_id": "c74f35917bf2d06d",
       "profile_snapshot": {
         "book_profile_id": "c74f35917bf2d06d",
@@ -316,7 +318,7 @@
         "cleaner_fingerprint": "3652dfd9fe791a14d5285926c05405273728f9cb7ea81d261318f4a9efff79a8"
       },
       "artifact_source_run_id": null,
-      "dispatched_at": "2026-11-25T15:37:58.194395+00:00",
+      "dispatched_at": "2026-11-30T02:17:10.281345+00:00",
       "run_conclusion": null,
       "run_completed_at": null
     }
