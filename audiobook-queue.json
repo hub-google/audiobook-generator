@@ -249,7 +249,8 @@
           "run_attempt": 2,
           "reason": "failure",
           "completed_at": null,
-          "dispatched_at": "2026-11-25T15:37:58.194389+00:00"
+          "dispatched_at": "2026-11-25T15:37:58.194389+00:00",
+          "failure_detail": "69書吧第40章 HTTP 403（抓取遭來源站拒絕，至少5個工作機失敗）"
         },
         "cover": {
           "status": "failed",
@@ -257,7 +258,8 @@
           "run_attempt": 1,
           "reason": "failure",
           "completed_at": null,
-          "dispatched_at": "2026-11-25T15:37:58.194393+00:00"
+          "dispatched_at": "2026-11-25T15:37:58.194393+00:00",
+          "failure_detail": "Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）"
         },
         "processing": {
           "status": "pending",
@@ -287,7 +289,7 @@
       "retry_requested_at": null,
       "run_history": [],
       "retry_at": null,
-      "reason": "preflight_stale_24h:TXT,封面",
+      "reason": "前置處理失敗：TXT（Run 45647365418）：69書吧第40章 HTTP 403（抓取遭來源站拒絕，至少5個工作機失敗）；封面（Run 45647370457）：Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）",
       "hf_progress": {
         "completed": 0,
         "total": 0
@@ -2408,10 +2410,10 @@
         1491
       ],
       "chapter_normalized_number_overrides": {
+        "698": "697",
         "1345": "1333",
         "1346": "1333.1",
-        "1347": "1334",
-        "698": "697"
+        "1347": "1334"
       },
       "run_conclusion": "failure",
       "run_completed_at": "2026-08-23T21:20:53Z",
@@ -2453,10 +2455,10 @@
           "quality": 98
         },
         "chapter_normalized_number_overrides": {
+          "698": "697",
           "1345": "1333",
           "1346": "1333.1",
-          "1347": "1334",
-          "698": "697"
+          "1347": "1334"
         },
         "cleaner_fingerprint": "ec6598cc9c99091f36d41b9d350bede67796b693c2cb5820496c6dadbbc71b01"
       },
@@ -19283,8 +19285,8 @@
       "renumber_selected": true,
       "duplicate_chapter_count": 53,
       "chapter_title_overrides": {
-        "1672": "那個人",
-        "1671": "大結局"
+        "1671": "大結局",
+        "1672": "那個人"
       },
       "chapter_normalized_number_overrides": {},
       "chapter_order": [
@@ -20992,8 +20994,8 @@
           "use_number_and_name": false
         },
         "chapter_title_overrides": {
-          "1672": "那個人",
-          "1671": "大結局"
+          "1671": "大結局",
+          "1672": "那個人"
         },
         "manual_cover": {
           "source": "manual_upload",
@@ -38478,9 +38480,9 @@
           "quality": 98
         },
         "chapter_normalized_number_overrides": {
-          "1355": "1355",
           "270": "270",
-          "635": "635"
+          "635": "635",
+          "1355": "1355"
         },
         "cleaner_fingerprint": "fbfea602515b9c1f77ada67dd62ef77ecc32a6f226fc5f22cac13b1a12dcad52"
       },
