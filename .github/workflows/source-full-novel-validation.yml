@@ -9,11 +9,29 @@ on:
       - ".github/workflows/source-full-novel-validation.yml"
 permissions:
   contents: read
+  actions: write
 concurrency:
-  group: audio-full-novel-validation
+  group: audio-full-novel-validation-${{ github.sha }}
   cancel-in-progress: true
 jobs:
+  cancel_previous:
+    name: "取消先前失效的全本驗證"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "只取消本工作流程的舊進行中 Run"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ github.run_id }}
+        shell: bash
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow source-full-novel-validation.yml \
+            --limit 30 --json databaseId,status \
+            --jq ".[] | select(.databaseId != ($CURRENT | tonumber)) | select(.status == \"in_progress\" or .status == \"queued\" or .status == \"pending\") | .databaseId" |
+          while read -r old; do
+            [ -z "$old" ] || gh run cancel "$old" --repo "$GITHUB_REPOSITORY" || true
+          done
   targeted_shuba:
+    needs: [cancel_previous]
     name: "先驗證 69書吧舊失敗章節 40、71、157"
     runs-on: ubuntu-latest
     timeout-minutes: 10
