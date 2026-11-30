@@ -64,7 +64,7 @@ def decide_rerun(run: dict, jobs: list[dict]) -> RerunDecision:
     if run.get("conclusion") != "failure":
         return RerunDecision(False, reason="source_run_not_failed")
 
-    run_name = str(run.get("display_title") or run.get("name") or "")
+    run_name = str(run.get("name") or run.get("display_title") or "")
     if not run_name.startswith(COVER_RUN_PREFIX):
         return RerunDecision(False, reason="not_a_cover_preflight_run")
 
@@ -109,25 +109,6 @@ class GitHubActions:
         response.raise_for_status()
         return response.json().get("jobs", [])
 
-    def has_hard_quota_failure(self, failed_job_ids: tuple[int, ...]) -> bool:
-        """Do not instantly rerun jobs after a provider's daily free-tier exhaustion."""
-        for job_id in failed_job_ids:
-            try:
-                response = requests.get(
-                    f"{self.base_url}/actions/jobs/{job_id}/logs",
-                    headers=self.headers, timeout=25,
-                )
-                response.raise_for_status()
-            except requests.RequestException as exc:
-                print(f"Unable to inspect cover job {job_id}: {exc}", flush=True)
-                continue
-            content = response.text[-150000:].lower()
-            if (("quota exceeded" in content or "free_tier_requests" in content
-                 or "免費每日額度" in content or "free_ai_quota_exhausted" in content)
-                and ("http 429" in content or "gemini" in content or "cloudflare" in content)):
-                return True
-        return False
-
     def rerun_failed_jobs(self, run_id: str) -> None:
         response = requests.post(
             f"{self.base_url}/actions/runs/{run_id}/rerun-failed-jobs",
@@ -169,9 +150,6 @@ def run_controller(client: GitHubActions, run_id: str) -> str:
             print(f"No cover rerun needed for Run {run_id}: {decision.reason}.", flush=True)
             return decision.reason
 
-        if client.has_hard_quota_failure(decision.failed_job_ids):
-            print(f"Cover Run {run_id} exhausted free AI quota; no immediate retry.", flush=True)
-            return "free_ai_quota_exhausted"
         client.rerun_failed_jobs(run_id)
         rerun_count += 1
         print(
