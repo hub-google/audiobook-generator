@@ -6,6 +6,32 @@
  const task=id=>(queue?.queue||[]).concat(queue?.completed||[]).find(t=>t.task_id===id);
  const format=(id,data)=>"《"+(task(id)?.book_title||"待解析")+"》\n\n【小說架構／視覺分析】\n"+
   JSON.stringify(data.analysis||{},null,2)+"\n\n【HF 生圖 Prompt】\n"+(data.prompt||"");
+ // Read completed research from the durable per-book repository cache on every opening.
+ // A request-specific JSON file is only a notification, not the source of truth.
+ async function savedBookKey(url){
+  const u=new URL(url);u.hash="";u.protocol=u.protocol.toLowerCase();u.hostname=u.hostname.toLowerCase();
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.href)));
+  return [...digest].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,16);
+ }
+ async function loadSavedResults(selection,generation){
+  await Promise.all(selection.map(async id=>{
+   const t=task(id);if(!t?.catalog_url)return;
+   try{
+    const key=await savedBookKey(t.catalog_url);
+    const url="https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+      "/cover-information/"+key+".json?_="+Date.now();
+    const response=await fetch(url,{cache:"no-store"});
+    if(response.status===404)return;
+    if(!response.ok)throw Error("HTTP "+response.status);
+    const data=await response.json(),meta=data?._audio_cache;
+    if(!data?.prompt||!data?.analysis || (meta&&
+      (meta.catalog_url!==t.catalog_url||meta.book_title!==t.book_title)))return;
+    if(generation!==pollGeneration||!selection.includes(id)||!el("batch-cover-dialog").open)return;
+    results.set(id,{task_id:id,status:"completed",data,origin:"cache_hit"});
+    render();
+   }catch(error){ /* A temporary cache read failure must not trigger Gemini. */ }
+  }));
+ }
  function render(){
   const list=el("batch-cover-book-list");list.replaceChildren();
   for(const id of ids){
@@ -40,6 +66,7 @@
       /^[a-f0-9]{32}$/.test(saved.request_id||""))pendingRequest=saved.request_id;
   }catch{}
   render();el("batch-cover-dialog").showModal();
+  void loadSavedResults(ids.slice(),pollGeneration);
   if(pendingRequest)void pollResults(pendingRequest,pollGeneration);
  };
  async function unzip(buffer){
