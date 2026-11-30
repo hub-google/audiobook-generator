@@ -153,6 +153,17 @@ jobs:
             config.yaml
           if-no-files-found: error
           retention-days: 30
+      - name: "把封面小型縮圖與審核索引預先存入 GitHub（不複製原圖）"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASK_ID: ${{ inputs.queue_task_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          COVER_DIR=$(find Workspace -type f -name cover-preflight-manifest.json -printf '%h\\n' -quit)
+          test -n "$COVER_DIR"
+          python -m tools.publish_audio_review_cache --kind cover \
+            --task-id "$TASK_ID" --run-id "$RUN_ID" \
+            --cover-dir "$COVER_DIR"
 
   # A workflow cannot rerun itself while it is still in progress. Dispatch a
   # small controller after every cover stage has settled. The controller waits
