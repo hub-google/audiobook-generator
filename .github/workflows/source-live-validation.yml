@@ -34,6 +34,10 @@ jobs:
         run: |
           if [ "$SOURCE_ID" = "shuba69" ]; then
             python -m tools.validate_sources_live "$SOURCE_ID" --queue-target "https://www.69shuba.com/book/88746/"
+          elif [ "$SOURCE_ID" = "moon17" ]; then
+            python -m tools.validate_sources_live "$SOURCE_ID"
+            # Regression: six real chapters which previously had scrambled order.
+            python -m tools.validate_full_novel_sources moon17 --chapters 204,253,258,323,393,394
           else
             python -m tools.validate_sources_live "$SOURCE_ID"
           fi
@@ -41,7 +45,9 @@ jobs:
         if: always()
         with:
           name: source-validation-${{ matrix.source }}
-          path: source-report.json
+          path: |
+            source-report.json
+            source-full-report.json
           if-no-files-found: warn
           retention-days: 7
 
