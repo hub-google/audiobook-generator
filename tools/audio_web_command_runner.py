@@ -110,149 +110,45 @@ def _valid_task_run(task_id, run_id, token):
     return task
 
 
-def _download_run_bytes(path, token, limit=45_000_000):
-    url = "https://api.github.com/repos/" + REPO + "/" + path
-    with requests.get(
-        url,
-        headers={"Authorization": "Bearer " + token,
-                 "Accept": "application/vnd.github+json",
-                 "X-GitHub-Api-Version": "2022-11-28"},
-        stream=True, allow_redirects=True, timeout=(20, 90),
-    ) as response:
-        response.raise_for_status()
-        declared = int(response.headers.get("content-length") or 0)
-        if declared > limit:
-            raise ValueError("GitHub Artifact exceeds the single-file 45 MB upload limit")
-        chunks, size = [], 0
-        for piece in response.iter_content(chunk_size=128_000):
-            if not piece:
-                continue
-            size += len(piece)
-            if size > limit:
-                raise ValueError("GitHub Artifact exceeds the single-file 45 MB upload limit")
-            chunks.append(piece)
-        return b"".join(chunks)
-
-
-def _stage(id_number, filename, content_type, content):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,150}", filename):
-        raise ValueError("Unsafe artifact filename")
-    if not content or len(content) > 45_000_000:
-        raise ValueError("File empty or too large for protected AUDIO staging")
-    result = requests.post(
-        EDGE + "/stage",
-        data=content,
-        headers={"Authorization": "Bearer " + runner_jwt(),
-                 "Content-Type": content_type,
-                 "X-Audio-Command-Id": str(id_number),
-                 "X-Audio-Filename": filename},
-        timeout=(20, 120),
-    )
-    result.raise_for_status()
-    data = result.json()
-    if not data.get("ok"):
-        raise RuntimeError("Protected asset staging did not return success")
-    return data["asset"]["id"]
-
-
 def fetch_artifact(row, token):
-    payload = row["payload"]
-    task_id = valid_id(payload.get("task_id"))
-    run_id = payload.get("run_id")
-    if not isinstance(run_id, int):
+    """Validate an original GitHub Artifact without moving bytes to Supabase."""
+    payload=row["payload"]
+    task_id=valid_id(payload.get("task_id"))
+    run_id=payload.get("run_id")
+    if not isinstance(run_id,int):
         raise ValueError("Invalid Run ID")
-    _valid_task_run(task_id, run_id, token)
-    kind = payload.get("kind")
-    if kind not in ("scrape", "cover", "export", "any"):
+    _valid_task_run(task_id,run_id,token)
+    kind=payload.get("kind")
+    if kind not in ("scrape","cover","export","any"):
         raise ValueError("Invalid Artifact category")
-    prefix = {
-        "scrape": "scrape-review-" + task_id,
-        "cover": "cover-review-" + task_id,
-        "export": "audiobook-",
-        "any": "",
+    prefix={
+        "scrape":"scrape-review-"+task_id,
+        "cover":"cover-review-"+task_id,
+        "export":"audiobook-",
+        "any":"",
     }[kind]
-    selected = payload.get("artifact_id")
-    artifact_data = api("GET", f"actions/runs/{run_id}/artifacts?per_page=100", token, REPO)
-    matching = [
-        item for item in artifact_data.get("artifacts") or []
-        if not item.get("expired") and (selected is None or item.get("id") == selected)
-        and str(item.get("name") or "").startswith(prefix)
-    ]
+    info=api("GET",f"actions/runs/{run_id}/artifacts?per_page=100",token,REPO)
+    matching=[x for x in info.get("artifacts") or [] if not x.get("expired")
+              and (payload.get("artifact_id") is None or x.get("id")==payload["artifact_id"])
+              and str(x.get("name") or "").startswith(prefix)]
     if not matching:
-        raise ValueError("No matching, non-expired GitHub Artifact exists for this book")
-    item = sorted(matching, key=lambda a: a.get("created_at", ""), reverse=True)[0]
-    name = f"audio-{kind}-run-{run_id}-artifact-{item['id']}.zip"
-    url = f"https://api.github.com/repos/{REPO}/actions/artifacts/{item['id']}/zip"
-    with tempfile.TemporaryDirectory(prefix="audio-artifact-") as temporary:
-        archive = Path(temporary) / "original.zip"
-        # The original GUI downloads the ZIP directly; write to temporary disk
-        # rather than retaining the whole raw artifact in memory.
-        with requests.get(url, headers={
-            "Authorization": "Bearer " + token,
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }, stream=True, timeout=(20, 120)) as response:
-            response.raise_for_status()
-            with archive.open("wb") as output:
-                for chunk in response.iter_content(chunk_size=1024 * 1024):
-                    if chunk:
-                        output.write(chunk)
-        if not zipfile.is_zipfile(archive):
-            raise RuntimeError("GitHub Artifact was not a valid ZIP")
-        size = archive.stat().st_size
-        chunks = list(chunk_names(name, size, CHUNK_SIZE))
-        # Every private asset belongs to the original authenticated user.
-        # Keep an ordered file for Chrome/Edge stream-to-disk downloads.
-        with archive.open("rb") as stream:
-            for index, (filename, offset, count) in enumerate(chunks, 1):
-                if stream.tell() != offset:
-                    raise RuntimeError("Artifact split offset mismatch")
-                contents = stream.read(count)
-                if len(contents) != count:
-                    raise RuntimeError("Artifact unexpectedly truncated")
-                _stage(row["id"], filename, "application/zip", contents)
-                print(f"AUDIO Artifact staged {index}/{len(chunks)}", flush=True)
-    return f"已取得 {item.get('name')}（{size} bytes，{len(chunks)} 片）；可直接在 AUDIO 下載"
+        raise ValueError("Original GitHub Artifact absent or expired")
+    item=matching[0]
+    return (f"原始 GitHub Artifact：{item.get('name')}（Run {run_id}，"
+            f"Artifact ID {item['id']}）。不會複製到 Supabase Storage。"
+            f"GitHub：https://github.com/{REPO}/actions/runs/{run_id}")
 
 
 def fetch_logs(row, token):
-    payload = row["payload"]
-    task_id = valid_id(payload.get("task_id"))
-    run_id = payload.get("run_id")
-    if not isinstance(run_id, int):
+    """Log archives stay with GitHub Actions; never stage them in Supabase."""
+    payload=row["payload"]
+    task_id=valid_id(payload.get("task_id"))
+    run_id=payload.get("run_id")
+    if not isinstance(run_id,int):
         raise ValueError("Invalid Run ID")
-    _valid_task_run(task_id, run_id, token)
-    raw = _download_run_bytes(f"actions/runs/{run_id}/logs", token, limit=30_000_000)
-    if not zipfile.is_zipfile(io.BytesIO(raw)):
-        raise RuntimeError("Run logs were not a ZIP archive")
-    selected = []
-    total = 0
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        for entry in archive.infolist():
-            if entry.is_dir() or not entry.filename.endswith(".txt"):
-                continue
-            if entry.file_size > 5_000_000:
-                continue
-            with archive.open(entry) as stream:
-                body = stream.read(5_000_001)
-            if len(body) > 5_000_000:
-                continue
-            title = f"\n===== {entry.filename} =====\n"
-            excerpt = body.decode("utf-8", errors="replace")
-            excerpt = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9_.-]+", r"\1[REDACTED]", excerpt)
-            excerpt = re.sub(r"(?i)((?:api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*)[^\s&]+", r"\1[REDACTED]", excerpt)
-            excerpt = re.sub(r"(?i)([?&](?:key|token|access_token|refresh_token|sig|signature|auth)=)[^\s&]+", r"\1[REDACTED]", excerpt)
-            excerpt = re.sub(r"\b(?:ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+|hf_[A-Za-z0-9]+|sb_secret_[A-Za-z0-9_-]+|AIza[A-Za-z0-9_-]{35})\b", "[REDACTED]", excerpt)
-            total += len(title) + len(excerpt)
-            if total > 9_000_000:
-                break
-            selected.append(title + excerpt)
-    if not selected:
-        raise ValueError("No readable log entries found for this Run")
-    result = "\n".join(selected)
-    output = result[-8_500_000:].encode("utf-8")
-    asset_id = _stage(row["id"], f"audio-run-{run_id}-logs.txt", "text/plain", output)
-    return f"已取得 Run {run_id} 的原始步驟日誌（{len(output)} bytes）；站內檔案編號 {asset_id}"
+    _valid_task_run(task_id,run_id,token)
+    return f"GitHub 原始 Run 日誌：https://github.com/{REPO}/actions/runs/{run_id}"
+
 
 
 def _draft_cover_data(values):
