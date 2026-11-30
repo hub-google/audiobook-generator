@@ -60,7 +60,7 @@ async function submit(req) {
  const {op,data}=checkPayload(body);
  if(op==="manual_cover"||op==="manual_cover_prequeue") {
   const key=String(data.cover_key||"");
-  if(!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(key) || !key.startsWith(user.id+"/"))
+ if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
    throw Object.assign(new Error("手動封面不存在或不屬於 AUDIO 工作區"),{status:400});
   const {data:items,error}=await admin.storage.from(buckets).list(user.id,{limit:100,search:key.split("/")[1]});
   if(error || !items?.some(x=>x.name===key.split("/")[1])) throw Object.assign(new Error("找不到已上傳的封面檔案"),{status:400});
@@ -138,7 +138,7 @@ async function stageAsset(req) {
 }
 async function listAssets(req){
  const user=await userOf(req),id=new URL(req.url).searchParams.get("request_id")||"";
- if(!/^[0-9a-f-]{36}$/.test(id))throw Object.assign(new Error("請求編號錯誤"),{status:400});
+ if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
  const {data:cmd,error:err}=await admin.from("Audio_Commands")
   .select("id").eq("request_id",id).eq("requested_by",user.id).maybeSingle();
  if(err||!cmd)throw Object.assign(new Error("找不到所要求的工作"),{status:404});
@@ -244,7 +244,7 @@ async function readLive(req){
 async function deleteTemporaryCover(req) {
  await runnerOf(req);
  const key=new URL(req.url).searchParams.get("key")||"";
- if(!/^[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.jpg$/.test(key))
+ if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
   throw Object.assign(new Error("暫存封面路徑無效"),{status:400});
  // The permanent cover has already been stored in the GitHub book profile.
  const {error}=await admin.storage.from(buckets).remove([key]);
@@ -287,7 +287,7 @@ async function cleanupDuplicateArtifacts(req) {
 async function downloadCover(req) {
  await runnerOf(req);
  const key=new URL(req.url).searchParams.get("key")||"";
- if(!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(key))throw Object.assign(new Error("封面名稱錯誤"),{status:400});
+ if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
  const {data,error}=await admin.storage.from(buckets).download(key);
  if(error||!data)throw Object.assign(new Error("找不到封面"),{status:404});
  return new Response(data,{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store"}});
