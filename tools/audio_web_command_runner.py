@@ -293,12 +293,6 @@ def _step_summary(line):
 
 def main():
     token = os.environ["GITHUB_TOKEN"]
-    if os.environ.get("GITHUB_EVENT_NAME") == "push":
-        try:
-            cleanup=edge("POST", "/cleanup_duplicates", payload={})
-            print(f"[AUDIO STORAGE] Removed {cleanup.get('removed',0)} orphaned duplicate Artifact copies from SU")
-        except Exception as error:
-            print("[AUDIO STORAGE] Legacy duplicate cleanup failed: " + type(error).__name__)
     rows = edge("POST", "/claim", payload={}).get("commands") or []
     print(f"AUDIO web runner: {len(rows)} claim(s); processing queued site requests")
     _step_summary(f"## AUDIO 站內操作：領取 {len(rows)} 筆待辦")
