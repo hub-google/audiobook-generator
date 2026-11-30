@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1164,
-  "updated_at": "2026-11-25T15:38:13.066777+00:00",
+  "revision": 1165,
+  "updated_at": "2026-11-30T02:16:42.108539+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -240,25 +240,23 @@
         220,
         221
       ],
-      "status": "needs_attention",
+      "status": "queued",
       "workflow_phase": "preflight",
       "stages": {
         "scrape": {
-          "status": "failed",
-          "run_id": 45647365418,
-          "run_attempt": 2,
-          "reason": "failure",
+          "status": "pending",
+          "run_id": null,
+          "run_attempt": 0,
+          "reason": null,
           "completed_at": null,
-          "dispatched_at": "2026-11-25T15:37:58.194389+00:00",
           "failure_detail": "69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗"
         },
         "cover": {
-          "status": "failed",
-          "run_id": 45647370457,
-          "run_attempt": 1,
-          "reason": "failure",
+          "status": "pending",
+          "run_id": null,
+          "run_attempt": 0,
+          "reason": null,
           "completed_at": null,
-          "dispatched_at": "2026-11-25T15:37:58.194393+00:00",
           "failure_detail": "Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）"
         },
         "processing": {
@@ -276,20 +274,20 @@
           "completed_at": null
         }
       },
-      "scrape_run_id": 45647365418,
-      "cover_run_id": 45647370457,
+      "scrape_run_id": null,
+      "cover_run_id": null,
       "processing_run_id": null,
       "scrape_snapshot_id": "",
       "ad_review": {
         "status": "pending"
       },
-      "run_id": 45647365418,
+      "run_id": null,
       "run_attempt": 1,
-      "execution_generation": 1,
-      "retry_requested_at": null,
+      "execution_generation": 2,
+      "retry_requested_at": "2026-11-30T02:16:42.108501+00:00",
       "run_history": [],
       "retry_at": null,
-      "reason": "前置處理失敗：TXT（Run 45647365418）：69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗；封面（Run 45647370457）：Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）",
+      "reason": null,
       "hf_progress": {
         "completed": 0,
         "total": 0
@@ -318,7 +316,9 @@
         "cleaner_fingerprint": "3652dfd9fe791a14d5285926c05405273728f9cb7ea81d261318f4a9efff79a8"
       },
       "artifact_source_run_id": null,
-      "dispatched_at": "2026-11-25T15:37:58.194395+00:00"
+      "dispatched_at": "2026-11-25T15:37:58.194395+00:00",
+      "run_conclusion": null,
+      "run_completed_at": null
     }
   ],
   "completed": [
@@ -48038,5 +48038,8 @@
       "run_completed_at": "2026-09-11T07:00:03Z",
       "requeue_after_edit": false
     }
+  ],
+  "web_applied_issue_ids": [
+    1000000005
   ]
 }
