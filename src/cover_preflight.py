@@ -14,6 +14,7 @@ import yaml
 
 try:
     from .book_profiles import book_profile_id
+    from .audio_precompute_cache import load_cover_information, save_cover_information
     from .metadata_gen import (
         COVER_TEMPLATE_VERSION,
         download_ai_image,
@@ -25,6 +26,7 @@ try:
     from .source_identity import source_fingerprint, workspace_name
 except ImportError:
     from book_profiles import book_profile_id
+    from audio_precompute_cache import load_cover_information, save_cover_information
     from metadata_gen import (
         COVER_TEMPLATE_VERSION,
         download_ai_image,
@@ -121,6 +123,14 @@ def _run_introduction_stage(args, config_path: Path):
         _write_json(cover_dir / "book_introduction.json", {"manual_cover": True})
         return
 
+    # A previously verified per-book result skips both Gemini stages, even on a new Run.
+    cached = load_cover_information(config["catalog_url"], config["book_title"],
+                                    template_version=COVER_TEMPLATE_VERSION)
+    if cached:
+        _write_json(cover_dir / "book_introduction.json",
+                    {"manual_cover": False, "cached_cover_information": True})
+        return
+
     introduction = generate_gemini_book_introduction(config["book_title"])
     _write_json(
         cover_dir / "book_introduction.json",
@@ -133,6 +143,13 @@ def _run_cover_information_stage(config):
     introduction_record = _read_json(cover_dir / "book_introduction.json")
     if introduction_record.get("manual_cover"):
         _write_json(cover_dir / "cover_information_draft.json", {"manual_cover": True})
+        return
+    if introduction_record.get("cached_cover_information"):
+        cached = load_cover_information(config["catalog_url"], config["book_title"],
+                                        template_version=COVER_TEMPLATE_VERSION)
+        if not cached:
+            raise RuntimeError("原封面分析快取已變動，不能重用；請重新開始封面階段")
+        _write_json(cover_dir / "cover_information_draft.json", cached)
         return
 
     introduction = str(introduction_record.get("introduction") or "")
@@ -153,9 +170,14 @@ def _run_review_stage(config):
 
     introduction = str(introduction_record.get("introduction") or "")
     research = {"mode": "internal_knowledge_fallback", "sources": []}
-    reviewed = review_cover_information(
-        config["book_title"], introduction, research, draft,
-    )
+    if introduction_record.get("cached_cover_information"):
+        if not isinstance(draft.get("analysis"), dict) or not draft.get("prompt"):
+            raise RuntimeError("既有封面分析資料不完整，拒絕跳過審核")
+        reviewed = draft
+    else:
+        reviewed = review_cover_information(
+            config["book_title"], introduction, research, draft,
+        )
     brief = {
         "analysis_method": "local_evidence_only",
         "source": "Gemini book introduction",
@@ -175,6 +197,9 @@ def _run_review_stage(config):
             "prompt": reviewed["prompt"],
         },
     )
+    # Store the reviewed result once; the UI and subsequent preflight Runs reuse it.
+    save_cover_information(config["catalog_url"], config["book_title"], reviewed,
+                           template_version=COVER_TEMPLATE_VERSION)
 
 
 def _write_manifest(config, args, cover_path: Path, prompt_path: Path, cover_dir: Path):
