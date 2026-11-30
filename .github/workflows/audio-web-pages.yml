@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'docs/site/**'
+      - 'tools/verify_audio_live_status.py'
       - '.github/workflows/audio-web-pages.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +30,7 @@ jobs:
           node --check docs/site/app.js
           node --check docs/site/novel-search.js
           node --check docs/site/draft-cover-info.js
+          node --check docs/site/review-inspector.js
           test -s docs/site/index.html
           test -s docs/site/style.css
       - name: Prepare Python crawler for 69shuba public ranking
