@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1168,
-  "updated_at": "2026-11-30T05:28:48.505Z",
+  "revision": 1169,
+  "updated_at": "2026-11-30T05:30:45.687015+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -289,7 +289,7 @@
       "retry_requested_at": "2026-11-30T02:16:42.108501+00:00",
       "run_history": [],
       "retry_at": null,
-      "reason": "TXT 已成功抓取第 1–221 章；封面資訊因 Gemini HTTP 429 免費額度用盡與 503 高負載失敗（第 21 次），等待處理。",
+      "reason": "前置處理失敗：封面（Run 46339928887）：Gemini 封面資訊生成遭遇 HTTP 503 高負載與 HTTP 429 免費額度用盡，21 次嘗試仍失敗；未產生封面 Prompt。",
       "hf_progress": {
         "completed": 0,
         "total": 0
