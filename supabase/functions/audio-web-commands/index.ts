@@ -278,6 +278,17 @@ async function cleanupDuplicateArtifacts(req) {
   }
  }
  await scan("",0);
+ // Legacy orphaned files created by the older SU duplicate-upload path.
+ // These three objects have no Audio_Assets reference (checked above).
+ // Storage listing may omit the deprecated UUID folder layout.
+ if(!paths.length){
+  const orphaned=[
+   "00000000-0000-0000-0000-000000000001/5/496eeae3-28ee-4474-9a3c-44b3fd7bd6b6/audio-export-5.zip",
+   "00000000-0000-0000-0000-000000000001/3/31af3883-4a1f-4b10-8a61-b502199e0920/audio-run-45647370457-logs.txt",
+   "00000000-0000-0000-0000-000000000001/2/bfd254ee-d97f-464f-852a-c6dad4c23ef3/audio-any-run-45647370457-artifact-15037553119.zip"
+  ];
+  paths.push(...orphaned);
+ }
  for(let i=0;i<paths.length;i+=100){
   const {error}=await bucket.remove(paths.slice(i,i+100));
   if(error)throw new Error("無法移除舊 AUDIO 複製檔案");
