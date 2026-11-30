@@ -71,6 +71,7 @@ def run(source_id, *, only=None):
                 url = chapters[idx - 1]
                 info = {"index": idx, "url": url}
                 result["attempted"] += 1
+                last_error = None
                 for attempt in range(2):
                     try:
                         title, body = fetch_chapter_text(url, source_id=source_id, timeout=25)
@@ -86,8 +87,9 @@ def run(source_id, *, only=None):
                         result["validated"] += 1
                         consecutive_blocks = 0
                         break
-                    except Exception as exc:
-                        category = classify(exc)
+                    except Exception as error:
+                        last_error = error
+                        category = classify(error)
                         if category in ("HTTP_401", "HTTP_403", "HTTP_429", "HTTP_404"):
                             break  # Site denial / absent chapter: do not hammer the origin.
                         if attempt == 0:
@@ -95,9 +97,10 @@ def run(source_id, *, only=None):
                 else:
                     pass
                 if info.get("status") != "PASS":
-                    info.update(status="FAIL", category=classify(exc), error=str(exc)[:300])
+                    info.update(status="FAIL", category=classify(last_error),
+                                error=str(last_error)[:300])
                     result["failures"].append(info)
-                    consecutive_blocks = consecutive_blocks + 1 if isinstance(exc, SourceAccessError) else 0
+                    consecutive_blocks = consecutive_blocks + 1 if isinstance(last_error, SourceAccessError) else 0
                 result["chapters"].append(info)
                 if idx in (40, 71, 157) or result["attempted"] % 25 == 0:
                     print(f"[{source_id}] {result['attempted']}/{len(indices)}: {info['status']} chapter={idx} "
