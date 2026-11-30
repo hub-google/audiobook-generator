@@ -172,6 +172,31 @@ async function listAssets(req){
  if(error)throw new Error("讀取產出檔案失敗");
  return reply({assets:data||[]});
 }
+// Reuse the protected ZIP that an earlier review has already fetched.
+// This is a read-only lookup: opening a review never creates a second Actions job
+// when the exact task, Run and artifact kind were already staged successfully.
+async function cachedReview(req){
+ const user=await userOf(req),p=new URL(req.url).searchParams;
+ const task_id=p.get("task_id")||"",run_id=Number(p.get("run_id")),kind=p.get("kind")||"";
+ if(!/^book-\\d{8}-[0-9a-f]{8}$/.test(task_id)||
+    !Number.isSafeInteger(run_id)||run_id<1||!["scrape","cover"].includes(kind))
+  throw Object.assign(new Error("無效的小說審核快取查詢"),{status:400});
+ const {data:requests,error}=await admin.from("Audio_Commands")
+  .select("id,request_id").eq("requested_by",user.id)
+  .eq("op","fetch_artifact").eq("status","completed")
+  .contains("payload",{task_id,run_id,kind})
+  .order("id",{ascending:false}).limit(12);
+ if(error)throw new Error("讀取既有審核快取失敗");
+ for(const command of requests||[]){
+  const {data:assets,error:assetError}=await admin.from("Audio_Assets")
+   .select("id,filename,content_type,bytes,created_at")
+   .eq("requested_by",user.id).eq("command_id",command.id)
+   .order("id",{ascending:true});
+  if(assetError)throw new Error("讀取審核快取檔案失敗");
+  if(assets?.length)return reply({cached:true,request_id:command.request_id,assets});
+ }
+ return reply({cached:false,assets:[]});
+}
 async function getAsset(req){
  const user=await userOf(req),id=Number(new URL(req.url).searchParams.get("asset_id"));
  if(!Number.isSafeInteger(id)||id<1)throw Object.assign(new Error("檔案編號無效"),{status:400});
@@ -256,6 +281,7 @@ Deno.serve(async req=>{
   if(req.method==="POST"&&path==="stage")return await stageAsset(req);
   if(req.method==="GET"&&path==="assets")return await listAssets(req);
   if(req.method==="GET"&&path==="asset")return await getAsset(req);
+  if(req.method==="GET"&&path==="cached_review")return await cachedReview(req);
   if(req.method==="GET"&&path==="status")return await statuses(req);
   if(req.method==="POST"&&path==="upload")return await coverUpload(req);
   if(req.method==="POST"&&path==="claim")return await claimCommands(req);
