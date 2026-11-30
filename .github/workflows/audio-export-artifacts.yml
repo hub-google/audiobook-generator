@@ -29,11 +29,7 @@ jobs:
           SOURCE_RUN_IDS: ${{ inputs.source_run_ids }}
           EXPORT_REQUEST_ID: ${{ inputs.request_id }}
         run: python -m tools.export_run_artifacts
-      - name: "同步中小型整包 ZIP 至 AUDIO 站內私人檔案區"
-        env:
-          EXPORT_REQUEST_ID: ${{ inputs.request_id }}
-        run: python -m tools.stage_audio_export
-      - name: "保留整包 GitHub Artifact 備援（大型 ZIP）"
+      - name: "僅在 GitHub Actions 保存合併下載 ZIP（不複製到 SU）"
         uses: actions/upload-artifact@v6
         with:
           name: audio-artifacts-${{ inputs.request_id }}
