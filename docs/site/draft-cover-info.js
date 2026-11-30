@@ -2,7 +2,7 @@
 /* Original desktop GUI: show cached cover research immediately, only call Gemini on request. */
 (function(){
  const $=id=>document.getElementById(id);
- let book=null,info=null,generation=0;
+ let book=null,info=null,generation=0,lookupVerified=false;
  function titleAndUrl(){
   const catalog_url=$("catalog-url").value.trim(),book_title=$("book-title").value.trim();
   getSource(catalog_url);
@@ -27,28 +27,56 @@
  }
  async function open(){
   const current=titleAndUrl(),index=++generation;
-  book=current;info=null;
+  book=current;info=null;lookupVerified=false;
   showInfo({});
-  $("draft-cover-info-status").textContent="正在尋找同一本小說的既有封面資訊（不呼叫 Gemini）…";
+  $("draft-cover-info-status").textContent="正在讀取 GitHub 已保存的封面 Prompt（不呼叫 Gemini）…";
   $("draft-cover-info-dialog").showModal();
+  const root="https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/";
   try{
    const key=await profileKey(current.catalog_url);
-   const url="https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/cover-information/"+key+".json?_="+Date.now();
-   const res=await fetch(url,{cache:"no-store"});
+   const canonical=new URL(current.catalog_url);canonical.hash="";
+   canonical.protocol=canonical.protocol.toLowerCase();canonical.hostname=canonical.hostname.toLowerCase();
+   async function readSaved(path){
+    const response=await fetch(root+path+"?_="+Date.now(),{cache:"no-store"});
+    if(response.status===404)return null;
+    if(!response.ok)throw Error("GitHub HTTP "+response.status+"；已禁止重新生成");
+    return response.json();
+   }
+   const final=await readSaved("cover-information/"+key+".json");
    if(index!==generation||!$("draft-cover-info-dialog").open)return;
-   if(res.status===404){$("draft-cover-info-status").textContent="尚無已產生的封面資訊；按「開始產生」才會呼叫 Gemini。";return;}
-   if(!res.ok)throw Error("HTTP "+res.status);
-   const data=await res.json();
-   if(!data||!data.prompt)throw Error("既有檔案缺少 Prompt");
-   showInfo(data);
-   $("draft-cover-info-status").textContent="已載入同書籍既有封面資訊；查看與複製不耗用 Gemini 額度。";
+   if(final){
+    const meta=final._audio_cache||{};
+    if(meta.catalog_url!==canonical.href||meta.book_title!==current.book_title||
+       !final.prompt||!final.analysis)throw Error("既有最終版 Prompt 身分或內容不完整");
+    showInfo(final);lookupVerified=true;
+    $("draft-cover-info-status").textContent="已讀取 GitHub 已審核的封面 Prompt。再次開啟不呼叫 Gemini。";
+    return;
+   }
+   // A failed review or image run must not hide a successfully saved draft.
+   const draft=await readSaved("cover-stages/"+key+"/draft.json");
+   if(index!==generation||!$("draft-cover-info-dialog").open)return;
+   if(draft){
+    const meta=draft._audio_stage||{},data=draft.data||{};
+    if(meta.schema_version!==1||meta.stage!=="draft"||
+       meta.catalog_url!==canonical.href||meta.book_title!==current.book_title||
+       !data.prompt||!data.analysis)throw Error("既有草稿 Prompt 身分或內容不完整");
+    showInfo(data);lookupVerified=true;
+    $("draft-cover-info-status").textContent="已載入先前保存的 Prompt 草稿（尚未完成最終審核）；本次未呼叫 Gemini。";
+    return;
+   }
+   lookupVerified=true;
+   $("draft-cover-info-status").textContent="GitHub 確認沒有最終版或草稿 Prompt；按「開始產生」才會呼叫 Gemini。";
   }catch(e){
-   if(index===generation)$("draft-cover-info-status").textContent="目前無法讀取舊封面資訊："+e.message+"。仍可重新產生。";
+   if(index===generation){
+    lookupVerified=false;
+    $("draft-cover-info-status").textContent="無法確認 GitHub 既有 Prompt："+e.message+"。已禁止重新產生，避免重複消耗 Gemini 額度。";
+   }
   }
  }
  async function generate(){
   if(!book)throw Error("尚未選取書籍");
   const title=book.book_title,index=generation;
+  if(!lookupVerified)throw Error("尚未確認既有 Prompt，禁止呼叫 Gemini");
   if(info?.prompt&&!confirm("再次產生會使用 Gemini 額度，確定要重新產生封面資訊嗎？"))return;
   const button=$("draft-cover-info-generate");button.disabled=true;
   try{
