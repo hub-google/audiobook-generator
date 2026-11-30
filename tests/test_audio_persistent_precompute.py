@@ -116,3 +116,66 @@ def test_frontend_uses_saved_data_before_triggering_cloud_processing():
     assert "loadSavedResults" in batch
     assert '"/cover-information/"+key+".json' in batch
     assert '.contains("payload",{task_id,run_id,kind})' in service
+
+
+def test_generated_draft_prompt_is_saved_and_read_back_before_next_stage(tmp_path, monkeypatch):
+    import src.cover_preflight as preflight
+    record = {"prompt": "real Gemini-generated draft prompt", "analysis": {"世界觀": "test"}}
+    config = {"catalog_url": URL, "book_title": TITLE}
+    puts = []
+    monkeypatch.setattr(preflight, "save_stage_result",
+        lambda *args, **kwargs: puts.append((args, kwargs)) or True)
+    monkeypatch.setattr(preflight, "load_stage_result",
+        lambda *args, **kwargs: record)
+    preflight._persist_generated_prompt(config, tmp_path, record, reviewed=False)
+    assert (tmp_path / "cover_prompt_draft.txt").read_text(encoding="utf-8") == record["prompt"]
+    assert puts[0][0][:4] == (URL, TITLE, "draft", record)
+
+
+def test_reviewed_prompt_is_saved_separately_and_does_not_overwrite_draft(tmp_path, monkeypatch):
+    import src.cover_preflight as preflight
+    config = {"catalog_url": URL, "book_title": TITLE}
+    (tmp_path / "cover_prompt_draft.txt").write_text("original Gemini draft", encoding="utf-8")
+    reviewed = {"prompt": "reviewed Gemini final prompt", "analysis": {"世界觀": "reviewed"}}
+    saves = []
+    monkeypatch.setattr(preflight, "save_cover_information",
+        lambda *args, **kwargs: saves.append(args) or True)
+    monkeypatch.setattr(preflight, "load_cover_information",
+        lambda *args, **kwargs: reviewed)
+    preflight._persist_generated_prompt(config, tmp_path, reviewed, reviewed=True)
+    assert (tmp_path / "cover_prompt_draft.txt").read_text(encoding="utf-8") == "original Gemini draft"
+    assert (tmp_path / "cover_prompt_reviewed.txt").read_text(encoding="utf-8") == reviewed["prompt"]
+    assert saves[0][:3] == (URL, TITLE, reviewed)
+
+
+def test_unverified_prompt_storage_fails_without_starting_next_stage(tmp_path, monkeypatch):
+    import pytest
+    import src.cover_preflight as preflight
+    config = {"catalog_url": URL, "book_title": TITLE}
+    result = {"prompt": "real generated prompt", "analysis": {"世界觀": "test"}}
+    monkeypatch.setattr(preflight, "save_stage_result", lambda *a, **kw: False)
+    with pytest.raises(RuntimeError, match="尚未寫入 GitHub"):
+        preflight._persist_generated_prompt(config, tmp_path, result, reviewed=False)
+    assert (tmp_path / "cover_prompt_draft.txt").is_file()
+
+
+def test_prompt_must_match_github_readback(tmp_path, monkeypatch):
+    import pytest
+    import src.cover_preflight as preflight
+    result = {"prompt": "actual generated prompt", "analysis": {"世界觀": "actual"}}
+    config = {"catalog_url": URL, "book_title": TITLE}
+    monkeypatch.setattr(preflight, "save_stage_result", lambda *a, **kw: True)
+    monkeypatch.setattr(preflight, "load_stage_result",
+        lambda *a, **kw: {"prompt": "stale prompt", "analysis": {"世界觀": "stale"}})
+    monkeypatch.setattr(preflight.time, "sleep", lambda _: None)
+    with pytest.raises(RuntimeError, match="核對失敗"):
+        preflight._persist_generated_prompt(config, tmp_path, result, reviewed=False)
+
+
+def test_quota_exhaustion_cannot_create_a_fake_prompt_file(tmp_path, monkeypatch):
+    import pytest
+    import src.cover_preflight as preflight
+    config = {"catalog_url": URL, "book_title": TITLE}
+    with pytest.raises(ValueError, match="尚未產出"):
+        preflight._persist_generated_prompt(config, tmp_path, {"prompt": "", "analysis": {}}, reviewed=False)
+    assert not list(tmp_path.glob("cover_prompt*.txt"))

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 import yaml
@@ -150,6 +151,52 @@ def _run_introduction_stage(args, config_path: Path):
                       record, template_version=COVER_TEMPLATE_VERSION)
 
 
+
+def _persist_generated_prompt(config, cover_dir: Path, record: dict, *, reviewed: bool):
+    """Save every successful Gemini Prompt before a later stage can fail.
+
+    Keep draft and reviewed output distinct; never invent a Prompt on HTTP 429.
+    A GitHub write must be acknowledged AND its contents read back before a
+    workflow can report that the Prompt was saved successfully.
+    """
+    prompt = record.get("prompt") if isinstance(record, dict) else None
+    if not isinstance(prompt, str) or not prompt.strip() or not isinstance(record.get("analysis"), dict):
+        raise ValueError("Gemini 尚未產出有效的封面分析與 Prompt，不得標示已保存")
+    cover_dir.mkdir(parents=True, exist_ok=True)
+    filename = "cover_prompt_reviewed.txt" if reviewed else "cover_prompt_draft.txt"
+    temporary = (cover_dir / filename).with_suffix(".txt.tmp")
+    temporary.write_text(prompt, encoding="utf-8")
+    temporary.replace(cover_dir / filename)
+
+    url, title = config["catalog_url"], config["book_title"]
+    if reviewed:
+        saved = save_cover_information(
+            url, title, record, template_version=COVER_TEMPLATE_VERSION,
+        )
+        def read_back():
+            return load_cover_information(
+                url, title, template_version=COVER_TEMPLATE_VERSION,
+            )
+    else:
+        saved = save_stage_result(
+            url, title, "draft", record, template_version=COVER_TEMPLATE_VERSION,
+        )
+        def read_back():
+            return load_stage_result(
+                url, title, "draft", template_version=COVER_TEMPLATE_VERSION,
+            )
+    stage = "已審核" if reviewed else "草稿"
+    if not saved:
+        raise RuntimeError(f"{stage} Prompt 尚未寫入 GitHub，已停止後續製作以避免遺失")
+    for attempt in range(3):
+        cached = read_back()
+        if isinstance(cached, dict) and cached.get("prompt") == prompt and cached.get("analysis") == record["analysis"]:
+            return
+        if attempt < 2:
+            time.sleep(attempt + 1)
+    raise RuntimeError(f"{stage} Prompt GitHub 保存後核對失敗，已停止後續製作")
+
+
 def _run_cover_information_stage(config):
     _, cover_dir = _stage_paths(config)
     introduction_record = _read_json(cover_dir / "book_introduction.json")
@@ -162,6 +209,7 @@ def _run_cover_information_stage(config):
         if not cached:
             raise RuntimeError("原封面分析快取已變動，不能重用；請重新開始封面階段")
         _write_json(cover_dir / "cover_information_draft.json", cached)
+        (cover_dir / "cover_prompt_draft.txt").write_text(cached["prompt"], encoding="utf-8")
         return
 
     earlier_draft = (load_stage_result(config["catalog_url"], config["book_title"],
@@ -169,6 +217,7 @@ def _run_cover_information_stage(config):
                      if config.get("catalog_url") else None)
     if earlier_draft and earlier_draft.get("prompt"):
         _write_json(cover_dir / "cover_information_draft.json", earlier_draft)
+        (cover_dir / "cover_prompt_draft.txt").write_text(earlier_draft["prompt"], encoding="utf-8")
         return
 
     introduction = str(introduction_record.get("introduction") or "")
@@ -178,9 +227,7 @@ def _run_cover_information_stage(config):
         research={"mode": "internal_knowledge_fallback", "sources": []},
     )
     _write_json(cover_dir / "cover_information_draft.json", draft)
-    if config.get("catalog_url"):
-        save_stage_result(config["catalog_url"], config["book_title"], "draft",
-                          draft, template_version=COVER_TEMPLATE_VERSION)
+    _persist_generated_prompt(config, cover_dir, draft, reviewed=False)
 
 
 def _run_review_stage(config):
@@ -219,10 +266,8 @@ def _run_review_stage(config):
             "prompt": reviewed["prompt"],
         },
     )
-    # Store the reviewed result once; the UI and subsequent preflight Runs reuse it.
-    if config.get("catalog_url"):
-        save_cover_information(config["catalog_url"], config["book_title"], reviewed,
-                               template_version=COVER_TEMPLATE_VERSION)
+    # Keep final reviewed Prompt independent of the already-persisted draft.
+    _persist_generated_prompt(config, cover_dir, reviewed, reviewed=True)
 
 
 def _write_manifest(config, args, cover_path: Path, prompt_path: Path, cover_dir: Path):
