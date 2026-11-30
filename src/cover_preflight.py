@@ -122,7 +122,9 @@ def _run_introduction_stage(args, config_path: Path):
         from .cover_assets import restore_from_config
     except ImportError:
         from cover_assets import restore_from_config
-    if config.get("manual_cover") and restore_from_config(str(config_path)):
+    if config.get("manual_cover"):
+        if not restore_from_config(str(config_path)):
+            raise RuntimeError("手動封面已指定但無法讀取；停止，不呼叫 Gemini 或 AI 生圖")
         _write_json(
             cover_dir / "master_cover_prompt.json",
             {"book_title": config["book_title"], "source": "manual", "prompt": "使用者指定封面，未呼叫 AI 生圖"},
