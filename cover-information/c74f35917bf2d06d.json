@@ -3,7 +3,7 @@
   "book_title": "火影：天赋词条，开局大筒木血统",
   "template_version": "viral-v1",
   "analysis_method": "editorial_verified_from_saved_scrape_chapters",
-  "prompt_generation_method": "official_viral_v1_template_no_gemini_call",
+  "prompt_generation_method": "official_viral_v1_template_expanded_without_Gemini",
   "gemini_used_for_this_prompt": false,
   "source_run_id": 46339926340,
   "reviewed_source_chapters": [
@@ -142,8 +142,8 @@
     "catalog_url": "https://www.69shuba.com/book/88746/",
     "book_title": "火影：天赋词条，开局大筒木血统",
     "template_version": "viral-v1",
-    "saved_at": "2026-12-01T00:00:00+00:00",
+    "saved_at": "2026-11-30T17:44:33.523Z",
     "evidence": "directly checked archived raw chapter artifacts",
-    "generation_source": "source-grounded human editorial + Python fixed prompt template; not Gemini"
+    "generation_source": "Source-grounded editorial review of original novel chapters + official fixed viral-v1 template; Gemini was not called"
   }
 }
