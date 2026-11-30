@@ -357,3 +357,13 @@ class WorkflowStrictSuccessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_scrape_failure_uploads_partial_artifacts_and_restores_native_retry():
+    from pathlib import Path
+    workflow = Path(".github/workflows/audiobook.yml").read_text(encoding="utf-8")
+    scrape = workflow.split("  scrape_chapters:", 1)[1].split("  trigger_scrape_rerun:", 1)[0]
+    assert "if: github.run_attempt > 1" in scrape
+    assert "gh run download" in scrape
+    assert "name: Upload RawText Checkpoint\n        if: always()" in scrape
+    assert "overwrite: true" in scrape
