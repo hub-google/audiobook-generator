@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1175,
-  "updated_at": "2026-11-30T18:08:59.471700+00:00",
+  "revision": 1176,
+  "updated_at": "2026-11-30T18:11:01.800535+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -330,8 +330,8 @@
       },
       "artifact_source_run_id": null,
       "dispatched_at": "2026-11-30T18:08:48.412630+00:00",
-      "run_conclusion": null,
-      "run_completed_at": null
+      "run_conclusion": "success",
+      "run_completed_at": "2026-11-30T02:37:41Z"
     }
   ],
   "completed": [
