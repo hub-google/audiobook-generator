@@ -134,32 +134,8 @@ const ASSET_BUCKET = "audio-web-private-assets";
 
 async function stageAsset(req) {
  await runnerOf(req,true);
- const id=Number(req.headers.get("x-audio-command-id"));
- const filename=String(req.headers.get("x-audio-filename")||"").trim();
- const type=String(req.headers.get("content-type")||"").split(";")[0];
- if(!Number.isSafeInteger(id)||id<1||!/^[\w.\u4e00-\u9fff-]{1,150}$/.test(filename)||
-    !["application/zip","text/plain"].includes(type))
-  throw Object.assign(new Error("無效的檔案傳送要求"),{status:400});
- const {data:command,error:checkError}=await admin.from("Audio_Commands")
-  .select("id,requested_by,op,status").eq("id",id).single();
- if(checkError||!command||!(command.status==="processing"&&["fetch_artifact","fetch_logs","cover_info_prequeue","export_artifacts"].includes(command.op)||
-    command.status==="completed"&&command.op==="export_artifacts"))
-  throw Object.assign(new Error("沒有對應的受保護檔案請求"),{status:403});
- const bytes=new Uint8Array(await req.arrayBuffer());
- if(bytes.length<1||bytes.length>45_000_000)throw Object.assign(new Error("單一雲端檔案超過 45 MB 暫存上限"),{status:413});
- const path=command.requested_by+"/"+id+"/"+crypto.randomUUID()+"/"+filename;
- const {error:putError}=await admin.storage.from(ASSET_BUCKET).upload(path,bytes,{contentType:type,upsert:false});
- if(putError)throw new Error("儲存操作檔案失敗");
- const {data:row,error:recordError}=await admin.from("Audio_Assets")
-  .insert({command_id:id,requested_by:command.requested_by,filename,content_type:type,
-    bytes:bytes.length,storage_path:path}).select("id,filename,bytes").single();
- if(recordError||!row){
-  await admin.storage.from(ASSET_BUCKET).remove([path]);
-  throw new Error("記錄操作檔案失敗");
- }
- return reply({ok:true,asset:row},201);
+ throw Object.assign(new Error("AUDIO 不再將 GitHub Artifacts 或日誌寫入 Supabase Storage"),{status:410});
 }
-
 async function listAssets(req){
  const user=await userOf(req),id=new URL(req.url).searchParams.get("request_id")||"";
  if(!/^[0-9a-f-]{36}$/.test(id))throw Object.assign(new Error("請求編號錯誤"),{status:400});
@@ -265,6 +241,49 @@ async function readLive(req){
  return reply({events:after>0?(data||[]):(data||[]).reverse()});
 }
 
+async function deleteTemporaryCover(req) {
+ await runnerOf(req);
+ const key=new URL(req.url).searchParams.get("key")||"";
+ if(!/^[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.jpg$/.test(key))
+  throw Object.assign(new Error("暫存封面路徑無效"),{status:400});
+ // The permanent cover has already been stored in the GitHub book profile.
+ const {error}=await admin.storage.from(buckets).remove([key]);
+ if(error)throw new Error("清理臨時封面失敗");
+ return reply({ok:true});
+}
+async function cleanupDuplicateArtifacts(req) {
+ await runnerOf(req);
+ const {count,error:checkError}=await admin.from("Audio_Assets")
+  .select("id",{count:"exact",head:true});
+ if(checkError||count!==0)throw Object.assign(
+   new Error("尚有在用的檔案索引；拒絕清理"),{status:409});
+ // Dedicated AUDIO artifact-staging bucket only; never touch manual covers.
+ const bucket=admin.storage.from(ASSET_BUCKET);
+ const paths=[];
+ async function scan(dir,depth){
+  if(depth>5)throw new Error("暫存檔路徑巢狀過深");
+  let offset=0;
+  while(true){
+   const {data,error}=await bucket.list(dir,{limit:100,offset});
+   if(error)throw new Error("列舉舊 AUDIO 暫存檔失敗");
+   for(const item of data||[]){
+    const name=dir?dir+"/"+item.name:item.name;
+    if(item.id===null||item.id===undefined){
+     await scan(name,depth+1);
+    }else if(/^audio-(?:export|run|any|scrape|cover)/.test(item.name)&&
+             /\\.(?:txt|zip)$/.test(item.name)) paths.push(name);
+   }
+   if((data||[]).length<100)break;
+   offset+=100;
+  }
+ }
+ await scan("",0);
+ for(let i=0;i<paths.length;i+=100){
+  const {error}=await bucket.remove(paths.slice(i,i+100));
+  if(error)throw new Error("無法移除舊 AUDIO 複製檔案");
+ }
+ return reply({ok:true,removed:paths.length});
+}
 async function downloadCover(req) {
  await runnerOf(req);
  const key=new URL(req.url).searchParams.get("key")||"";
@@ -284,6 +303,8 @@ Deno.serve(async req=>{
   if(req.method==="POST"&&path==="live_append")return await postLive(req);
   if(req.method==="GET"&&path==="live_events")return await readLive(req);
   if(req.method==="POST"&&path==="stage")return await stageAsset(req);
+  if(req.method==="DELETE"&&path==="cover")return await deleteTemporaryCover(req);
+  if(req.method==="POST"&&path==="cleanup_duplicates")return await cleanupDuplicateArtifacts(req);
   if(req.method==="GET"&&path==="assets")return await listAssets(req);
   if(req.method==="GET"&&path==="asset")return await getAsset(req);
   if(req.method==="GET"&&path==="cached_review")return await cachedReview(req);
