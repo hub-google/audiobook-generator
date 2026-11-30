@@ -163,6 +163,36 @@
   }
   throw Error("雲端檔案仍未完成，請至站內「查看操作狀態」繼續檢查");
  };
+ window.audioGitHubReview=async function(taskId,runId,kind){
+  if(!/^book-[0-9]{8}-[0-9a-f]{8}$/.test(String(taskId))||
+     !Number.isSafeInteger(Number(runId))||!["scrape","cover"].includes(kind))
+   throw Error("本書審核資料識別碼錯誤");
+  const path="web-reviews/"+taskId+"-"+kind+".json.gz";
+  const url="https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+"/"+path+"?_="+Date.now();
+  const response=await fetch(url,{cache:"no-store"});
+  if(response.status===404)return null;
+  if(!response.ok)throw Error("GitHub 審核索引 HTTP "+response.status);
+  if(!window.DecompressionStream)throw Error("瀏覽器不支援 gzip，請更新 Chrome／Edge");
+  const body=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  const data=JSON.parse(body);
+  if(data.schema_version!==1||data.task_id!==taskId||
+     data.run_id!==Number(runId)||data.preview_kind!=="github_artifact_index"||
+     data.artifact_role!==(kind==="scrape"?"ad_review_candidates":"cover_preflight"))
+   throw Error("已儲存的 GitHub 審核索引屬於不同小說或 Run");
+  return data;
+ };
+ window.audioGitHubCoverThumbnail=async function(taskId,sha){
+  if(!/^book-[0-9]{8}-[0-9a-f]{8}$/.test(String(taskId))||
+     !/^[a-f0-9]{64}$/.test(String(sha)))throw Error("縮圖身分或 SHA-256 無效");
+  const response=await fetch("https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+    "/web-review-images/"+taskId+".jpg?_="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw Error("GitHub 審核縮圖尚未準備好");
+  const bytes=await response.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+    x=>x.toString(16).padStart(2,"0")).join("");
+  if(hash!==sha)throw Error("縮圖 SHA-256 與本次審核索引不符");
+  return new Blob([bytes],{type:"image/jpeg"});
+ };
  window.audioCachedReview=async function(taskId,runId,kind,valid=()=>true){
   // Reuse cached bytes or wait on an already-running upload; never queue a duplicate.
   const query=new URLSearchParams({task_id:taskId,run_id:String(Number(runId)),kind});
