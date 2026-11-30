@@ -103,6 +103,8 @@ jobs:
                   if i==17:raise SystemExit("LIVE AUDIO PAGES FAILED: "+error)
                   time.sleep(5)
           PY
+      - name: "安裝繁體中文字型，確保操作截圖可閱讀"
+        run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
       - name: "正式網站瀏覽器實測｜真實火影任務 TXT／封面及審核"
         run: |
           python -m pip install -q playwright
