@@ -75,6 +75,16 @@ jobs:
             --stage cover-information \
             --config config.yaml \
             --task-id "${{ inputs.queue_task_id }}"
+      - name: 備份已產生但未能同步 GitHub 的封面 Prompt 草稿
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cover-prompt-draft-backup-${{ inputs.queue_task_id }}-${{ github.run_attempt }}
+          path: |
+            Workspace/*/Cover/cover_prompt_draft.txt
+            Workspace/*/Cover/cover_information_draft.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: 儲存封面資訊
         uses: actions/upload-artifact@v6
         with:
@@ -107,6 +117,16 @@ jobs:
             --stage review \
             --config config.yaml \
             --task-id "${{ inputs.queue_task_id }}"
+      - name: 備份已產生但未能同步 GitHub 的審核後 Prompt
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cover-prompt-reviewed-backup-${{ inputs.queue_task_id }}-${{ github.run_attempt }}
+          path: |
+            Workspace/*/Cover/cover_prompt_reviewed.txt
+            Workspace/*/Cover/master_cover_prompt.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: 儲存已審核生圖指令
         uses: actions/upload-artifact@v6
         with:
