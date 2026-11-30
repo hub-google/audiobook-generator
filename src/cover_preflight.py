@@ -164,8 +164,9 @@ def _run_cover_information_stage(config):
         _write_json(cover_dir / "cover_information_draft.json", cached)
         return
 
-    earlier_draft = load_stage_result(config["catalog_url"], config["book_title"],
-                                      "draft", template_version=COVER_TEMPLATE_VERSION)
+    earlier_draft = (load_stage_result(config["catalog_url"], config["book_title"],
+                                       "draft", template_version=COVER_TEMPLATE_VERSION)
+                     if config.get("catalog_url") else None)
     if earlier_draft and earlier_draft.get("prompt"):
         _write_json(cover_dir / "cover_information_draft.json", earlier_draft)
         return
