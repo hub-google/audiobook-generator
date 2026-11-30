@@ -14,7 +14,10 @@ import yaml
 
 try:
     from .book_profiles import book_profile_id
-    from .audio_precompute_cache import load_cover_information, save_cover_information
+    from .audio_precompute_cache import (
+        load_cover_information, save_cover_information,
+        load_stage_result, save_stage_result,
+    )
     from .metadata_gen import (
         COVER_TEMPLATE_VERSION,
         download_ai_image,
@@ -26,7 +29,10 @@ try:
     from .source_identity import source_fingerprint, workspace_name
 except ImportError:
     from book_profiles import book_profile_id
-    from audio_precompute_cache import load_cover_information, save_cover_information
+    from audio_precompute_cache import (
+        load_cover_information, save_cover_information,
+        load_stage_result, save_stage_result,
+    )
     from metadata_gen import (
         COVER_TEMPLATE_VERSION,
         download_ai_image,
@@ -131,11 +137,17 @@ def _run_introduction_stage(args, config_path: Path):
                     {"manual_cover": False, "cached_cover_information": True})
         return
 
+    earlier = load_stage_result(config["catalog_url"], config["book_title"],
+                                "introduction", template_version=COVER_TEMPLATE_VERSION)
+    if earlier and earlier.get("introduction"):
+        _write_json(cover_dir / "book_introduction.json", earlier)
+        return
+
     introduction = generate_gemini_book_introduction(config["book_title"])
-    _write_json(
-        cover_dir / "book_introduction.json",
-        {"manual_cover": False, "introduction": introduction},
-    )
+    record = {"manual_cover": False, "introduction": introduction}
+    _write_json(cover_dir / "book_introduction.json", record)
+    save_stage_result(config["catalog_url"], config["book_title"], "introduction",
+                      record, template_version=COVER_TEMPLATE_VERSION)
 
 
 def _run_cover_information_stage(config):
@@ -152,6 +164,12 @@ def _run_cover_information_stage(config):
         _write_json(cover_dir / "cover_information_draft.json", cached)
         return
 
+    earlier_draft = load_stage_result(config["catalog_url"], config["book_title"],
+                                      "draft", template_version=COVER_TEMPLATE_VERSION)
+    if earlier_draft and earlier_draft.get("prompt"):
+        _write_json(cover_dir / "cover_information_draft.json", earlier_draft)
+        return
+
     introduction = str(introduction_record.get("introduction") or "")
     os.environ["COVER_REVIEW_OUTPUT"] = str(cover_dir)
     draft = generate_gemini_cover_information(
@@ -159,6 +177,9 @@ def _run_cover_information_stage(config):
         research={"mode": "internal_knowledge_fallback", "sources": []},
     )
     _write_json(cover_dir / "cover_information_draft.json", draft)
+    if config.get("catalog_url"):
+        save_stage_result(config["catalog_url"], config["book_title"], "draft",
+                          draft, template_version=COVER_TEMPLATE_VERSION)
 
 
 def _run_review_stage(config):
