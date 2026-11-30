@@ -124,8 +124,6 @@ def validate_text(path, clean=False):
     text = _read_text(path)
     meaningful = "".join(text.split())
     minimum = 20 if clean else 30
-    if len(meaningful) < minimum:
-        raise ArtifactValidationError(f"text is too short ({len(meaningful)} characters)")
     lowered = meaningful.lower()
     # A single word such as "驗證碼" can be legitimate novel dialogue.
     # Require corroborating anti-bot/error-page signals instead of rejecting
@@ -139,6 +137,17 @@ def validate_text(path, clean=False):
         raise ArtifactValidationError("raw chapter has no title/body separation")
     if clean and not lines:
         raise ArtifactValidationError("clean chapter has no TTS segments")
+    if len(meaningful) < minimum:
+        # Some catalog entries are legitimate short author announcements, e.g.
+        # 第71章 上架感言. Never lower the length threshold for story chapters:
+        # a 200-OK placeholder/anti-bot page must still fail validation.
+        note_title = bool(lines and re.search(
+            r"上架感言|完[結结]感言|作者[的]?([話话]|有[話话]說)|請假|请假|停更公告",
+            lines[0],
+        ))
+        note_body = "".join(lines[1:]).strip() if len(lines) >= 2 else ""
+        if not (note_title and len(note_body) >= 6):
+            raise ArtifactValidationError(f"text is too short ({len(meaningful)} characters)")
     return {
         "bytes": os.path.getsize(path),
         "characters": len(meaningful),
