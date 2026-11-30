@@ -178,7 +178,7 @@ async function listAssets(req){
 async function cachedReview(req){
  const user=await userOf(req),p=new URL(req.url).searchParams;
  const task_id=p.get("task_id")||"",run_id=Number(p.get("run_id")),kind=p.get("kind")||"";
- if(!/^book-\\d{8}-[0-9a-f]{8}$/.test(task_id)||
+ if(!/^book-[0-9]{8}-[0-9a-f]{8}$/.test(task_id)||
     !Number.isSafeInteger(run_id)||run_id<1||!["scrape","cover"].includes(kind))
   throw Object.assign(new Error("無效的小說審核快取查詢"),{status:400});
  const {data:requests,error}=await admin.from("Audio_Commands")
