@@ -170,6 +170,65 @@ def main():
             desktop.locator("#start-chapter").fill("1")
             desktop.locator("#end-chapter").fill("10")
             desktop.screenshot(path=str(OUTPUT / "audio-create-desktop.png"), full_page=True)
+            # Real Chromium proof: opening saved final/draft prompts uses zero Gemini calls.
+            # The GitHub cache HTTP responses below are fixtures, never paid AI output.
+            cache_state = {"final": "missing", "draft": "saved"}
+            cache_requests = []
+            desktop.on("request", lambda req: cache_requests.append(req.url)
+                       if "audio-web-commands/submit" in req.url else None)
+            saved_prompt = {
+                "prompt": "Original persisted cover prompt for Chromium cache regression",
+                "analysis": {"世界觀": "示範虛構故事"},
+                "story_facts": [], "visual_brief": {"genre": "fantasy"},
+            }
+            source_url = "https://czbooks.net/n/demo"
+            def mock_final_cover(route):
+                if cache_state["final"] == "error":
+                    route.fulfill(status=503, body="GitHub unavailable")
+                elif cache_state["final"] == "saved":
+                    value = {**saved_prompt, "_audio_cache": {
+                        "catalog_url": source_url, "book_title": "驗收示範"}}
+                    route.fulfill(status=200, content_type="application/json",
+                                  headers={"Access-Control-Allow-Origin": "*"},
+                                  body=json.dumps(value, ensure_ascii=False))
+                else:
+                    route.fulfill(status=404, body="Not found")
+            def mock_draft_cover(route):
+                if cache_state["draft"] == "error":
+                    route.fulfill(status=503, body="GitHub unavailable")
+                elif cache_state["draft"] == "saved":
+                    value = {"_audio_stage": {
+                        "schema_version": 1, "stage": "draft",
+                        "catalog_url": source_url, "book_title": "驗收示範"},
+                        "data": saved_prompt}
+                    route.fulfill(status=200, content_type="application/json",
+                                  headers={"Access-Control-Allow-Origin": "*"},
+                                  body=json.dumps(value, ensure_ascii=False))
+                else:
+                    route.fulfill(status=404, body="Not found")
+            desktop.route("https://raw.githubusercontent.com/**/cover-information/**", mock_final_cover)
+            desktop.route("https://raw.githubusercontent.com/**/cover-stages/**/draft.json*", mock_draft_cover)
+            for i in range(2):
+                desktop.locator("#draft-cover-information").click()
+                desktop.get_by_text("已載入先前保存的 Prompt 草稿", exact=False).wait_for(timeout=15000)
+                assert "Original persisted cover prompt" in desktop.locator("#draft-cover-info-prompt").inner_text()
+                if i == 1:
+                    desktop.screenshot(path=str(OUTPUT / "audio-prompt-draft-reopen-zero-gemini.png"), full_page=True)
+                desktop.locator("#draft-cover-info-close").click()
+            cache_state["final"] = "saved"
+            desktop.locator("#draft-cover-information").click()
+            desktop.get_by_text("已讀取 GitHub 已審核的封面 Prompt", exact=False).wait_for(timeout=15000)
+            desktop.screenshot(path=str(OUTPUT / "audio-prompt-final-cache-zero-gemini.png"), full_page=True)
+            desktop.locator("#draft-cover-info-close").click()
+            cache_state["final"] = "error"
+            desktop.locator("#draft-cover-information").click()
+            desktop.get_by_text("已禁止重新產生", exact=False).wait_for(timeout=15000)
+            desktop.locator("#draft-cover-info-generate").click()
+            assert not cache_requests, ("Cache view or failed cache read triggered Gemini", cache_requests)
+            desktop.screenshot(path=str(OUTPUT / "audio-prompt-cache-error-blocked.png"), full_page=True)
+            desktop.locator("#draft-cover-info-close").click()
+            desktop.unroute("https://raw.githubusercontent.com/**/cover-information/**", mock_final_cover)
+            desktop.unroute("https://raw.githubusercontent.com/**/cover-stages/**/draft.json*", mock_draft_cover)
             desktop.locator('[data-tab="overview"]').click()
             assert desktop.locator("#token").count() == 0
             assert desktop.locator("#connection-pill").count() == 1
