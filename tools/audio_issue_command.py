@@ -146,9 +146,16 @@ def valid_chapters(entry, catalog):
 
 def build_book(entry, issue_number):
     url = valid_url(entry.get("catalog_url"))
-    parsed = parse_catalog(url)
+    # Prefer the per-book durable chapter catalog. A repeated import must not
+    # crawl the source again merely because the user clicked a button.
+    from tools.web_catalog_preview import load_catalog_cache, save_catalog_cache, build_preview
+    parsed = load_catalog_cache(url)
+    if parsed is None:
+        parsed = parse_catalog(url)
+        if parsed.get("success") and parsed.get("total_chapters"):
+            save_catalog_cache(build_preview(url, parsed=parsed))
     if not parsed.get("success") or not parsed.get("total_chapters"):
-        raise RuntimeError("Live catalog parsing failed")
+        raise RuntimeError("Live or cached catalog parsing failed")
     start, end, excluded = valid_chapters(entry, parsed)
     selected = set(range(start, end + 1)) - set(excluded)
     order = [int(n) for n in (entry.get("chapter_order") or [])]
