@@ -284,11 +284,22 @@
    if(!valid())return;
    if(!kinds.length)throw Error("目前沒有可讀取的 TXT 或封面 Run，請同步雲端佇列後再試");
    text(indicator,"正在由雲端讀取本書已完成的 TXT／封面審核資料…");
-   const requestIds=await Promise.all(kinds.map(k=>window.audioRequestArtifact(selected,k==="cover"?task.cover_run_id:task.scrape_run_id,k)));
-   if(requestIds.some(x=>!x))throw Error("雲端檔案請求未成功排入");
-   text(indicator,"正在取得本次實際審核資料…");
-   const loadOne=async(requestId,kind)=>{
-    const assets=await window.audioWaitForAsset(requestId,valid);
+   const sources=await Promise.all(kinds.map(async k=>{
+    const runId=k==="cover"?task.cover_run_id:task.scrape_run_id;
+    let assets=null;
+    try{
+     if(typeof window.audioCachedReview==="function")
+      assets=await window.audioCachedReview(selected,runId,k);
+    }catch(_error){ /* Cache lookup failures use the original verified transfer. */ }
+    if(assets?.length)return {assets,origin:"cache"};
+    const requestId=await window.audioRequestArtifact(selected,runId,k);
+    if(!requestId)throw Error("雲端檔案請求未成功排入");
+    return {requestId,origin:"fetch"};
+   }));
+   text(indicator,sources.every(x=>x.origin==="cache")?
+    "已找到本書保存的審核資料，直接讀取，不需重跑 Actions。":"正在取得本書尚未保存的審核資料…");
+   const loadOne=async(source,kind)=>{
+    const assets=source.assets||await window.audioWaitForAsset(source.requestId,valid);
     if(!valid())return;
     const grouped=window.audioAssetGroups(assets);
     if(grouped.length!==1)throw Error("審核檔案群組不完整或無法辨認");
@@ -298,7 +309,7 @@
     await loadReviewFiles([file]);
     text(indicator,kind+" 已通過檔案格式驗證。");
    };
-   const results=await Promise.allSettled(kinds.map((k,i)=>loadOne(requestIds[i],k==="scrape"?"TXT":"封面")));
+   const results=await Promise.allSettled(kinds.map((k,i)=>loadOne(sources[i],k==="scrape"?"TXT":"封面")));
    if(!valid())return;
    const errors=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"未知錯誤");
    if(errors.length)throw Error(errors.join("；"));
