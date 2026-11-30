@@ -89,7 +89,19 @@ def inspect_site(browser):
               return v.includes('已產出：Gemini 小說介紹') ||
                      v.includes('封面分析') || v.includes('尚未') || v.includes('失敗');
             }""", timeout=25000)
+        # The persisted Gemini introduction must be readable in paragraphs,
+        # never show literal backslash-n escapes as it did on the live website.
+        page.wait_for_function("""() => {
+          const text=document.querySelector('#review-cover-analysis')?.textContent||'';
+          return text.includes('已產出：Gemini 小說介紹（第一階段）') &&
+                 text.includes('資料保存時間：') && text.includes('故事簡介：');
+        }""", timeout=30000)
         analysis = page.locator("#review-cover-analysis").inner_text()
+        assert r"\\n" not in analysis, "Saved introduction shows literal backslash-n"
+        assert "\n\n作者：" in analysis, "Author must start a new paragraph"
+        assert "\n\n故事簡介：" in analysis, "Synopsis must start a new paragraph"
+        assert "\n\n主角：" in analysis, "Protagonist must start a new paragraph"
+        assert "\n\n世界觀：" in analysis, "World setting must start a new paragraph"
         prompt = page.locator("#review-cover-prompt").inner_text()
         page.locator("#gui-cover-prompt-tab").click()
         assert page.locator("#review-cover-prompt").is_visible(), "Prompt tab did not open"
