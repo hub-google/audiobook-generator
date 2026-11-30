@@ -28,6 +28,34 @@ class CloudQueueTests(unittest.TestCase):
             },
         }], "completed": []}
 
+    def test_saved_manual_cover_requeues_only_cover_after_failed_ai_run(self):
+        queue = self._preflight_queue()
+        task = queue["queue"][0]
+        task.update(catalog_url="https://example.com/book/1", book_title="Manual book",
+                    profile_snapshot={"manual_cover": {}})
+        dispatcher = Dispatcher("owner/repo", "token")
+        dispatcher.runs = Mock(return_value=[{
+            "id": 100, "status": "completed", "conclusion": "success",
+            "display_title": "【TXT抓取】book | book-20260908-deadbeef",
+        }])
+        dispatcher.cover_runs = Mock(return_value=[{
+            "id": 200, "status": "completed", "conclusion": "failure",
+            "display_title": "【封面與Gemini】book | book-20260908-deadbeef",
+        }])
+        dispatcher.profile_store.load = Mock(return_value=({"books": {}}, None))
+        dispatcher.request = Mock()
+        with patch("src.queue_dispatcher.get_book_profile", return_value=(
+                "profile", {"manual_cover": {"source": "manual_upload", "sha256": "new-image"}})):
+            reconciled, changed = dispatcher.reconcile(queue)
+        self.assertTrue(changed)
+        task = reconciled["queue"][0]
+        self.assertEqual(task["status"], "queued")
+        self.assertEqual(task["scrape_run_id"], 100)
+        self.assertEqual(task["stages"]["scrape"]["status"], "completed")
+        self.assertIsNone(task["cover_run_id"])
+        self.assertEqual(task["stages"]["cover"]["status"], "pending")
+        dispatcher.request.assert_not_called()
+
     def test_failed_scraper_is_marked_for_dedicated_native_rerun_controller(self):
         queue = self._preflight_queue()
         dispatcher = Dispatcher("owner/repo", "token")
