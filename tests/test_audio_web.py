@@ -375,7 +375,7 @@ def test_large_catalog_upload_uses_file_not_cli_base64_argument():
 def test_browser_syncs_queue_after_direct_site_action_without_pat():
     bridge=(ROOT/"docs/site/bridge.js").read_text(encoding="utf-8")
     assert "function watchQueueUpdate()" in bridge
-    assert "outstanding.set(id,{label,updateQueue:QUEUE_CHANGING.has(op)})" in bridge
+    assert "outstanding.set(id,{label,op,data,updateQueue:QUEUE_CHANGING.has(op)})" in bridge
     assert "watchQueueUpdate()" in bridge
     assert "const next=await readQueue()" in bridge
     assert "audioAuth" not in bridge
