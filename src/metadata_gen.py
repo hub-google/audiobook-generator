@@ -21,6 +21,10 @@ except ImportError:
 
 load_dotenv()
 
+class GeminiQuotaExceeded(RuntimeError):
+    """Gemini daily quota exhausted; immediate retries are not appropriate."""
+
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [MetadataGen] %(levelname)s %(message)s",
@@ -512,6 +516,8 @@ synopsis 必須具體說明主角、世界觀、故事開端與核心衝突；ic
                     message = (response.json().get("error") or {}).get("message") or response.text[:300]
                 except ValueError:
                     message = response.text[:300]
+                if response.status_code == 429:
+                    raise GeminiQuotaExceeded(f"Gemini HTTP 429: {message}")
                 raise RuntimeError(f"Gemini HTTP {response.status_code}: {message}")
             text = response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
             result = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE))
@@ -529,6 +535,9 @@ synopsis 必須具體說明主角、世界觀、故事開端與核心衝突；ic
                 f"避免畫錯：{'、'.join(map(str, result.get('avoid_errors') or []))}"
             )
             return _validate_plot_source(book_title, introduction, "Gemini 書本介紹")
+        except GeminiQuotaExceeded:
+            # Provider quota is shared across retries; honor its reset instead.
+            raise
         except Exception as exc:
             errors.append(f"{model}: {exc}")
             if attempt < max_attempts:
@@ -577,6 +586,8 @@ status=ok 時，各分析欄位及 visual_brief 不得填未知、未提供、�
                     api_error = (response.json().get("error") or {}).get("message") or response.text[:300]
                 except ValueError:
                     api_error = response.text[:300]
+                if response.status_code == 429:
+                    raise GeminiQuotaExceeded(f"Gemini HTTP 429: {api_error}")
                 raise RuntimeError(f"Gemini HTTP {response.status_code}: {api_error}")
             candidate = response.json()["candidates"][0]
             text = candidate["content"]["parts"][0]["text"].strip()
@@ -611,6 +622,9 @@ status=ok 時，各分析欄位及 visual_brief 不得填未知、未提供、�
             result["template_version"] = COVER_TEMPLATE_VERSION
             result["research"] = research
             return result
+        except GeminiQuotaExceeded:
+            # Provider quota is shared across retries; honor its reset instead.
+            raise
         except Exception as exc:
             errors.append(f"{model}: {exc}")
             if attempt < max_attempts:
@@ -643,6 +657,8 @@ def review_cover_information(book_title, pure_plot, research, draft, max_attempt
             )
             if response.status_code != 200:
                 message = (response.json().get("error") or {}).get("message") or response.text[:300]
+                if response.status_code == 429:
+                    raise GeminiQuotaExceeded(f"Gemini HTTP 429: {message}")
                 raise RuntimeError(f"Gemini HTTP {response.status_code}: {message}")
             text = response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
             result = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE))
@@ -664,6 +680,9 @@ def review_cover_information(book_title, pure_plot, research, draft, max_attempt
             result["template_version"] = COVER_TEMPLATE_VERSION
             result["research"] = research
             return result
+        except GeminiQuotaExceeded:
+            # Provider quota is shared across retries; honor its reset instead.
+            raise
         except Exception as exc:
             errors.append(f"{model}: {exc}")
             if attempt < max_attempts:
