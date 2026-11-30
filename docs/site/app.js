@@ -266,27 +266,10 @@ async function renderRunJobDetails(task){
   const section=document.createElement("section");section.className="progress-job-section";
   const heading=document.createElement("a");heading.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId);
   heading.target="_blank";heading.rel="noopener noreferrer";heading.textContent="Run #"+runId+" — 查看站內執行狀態";section.append(heading);
-  const logBtn=document.createElement("button");logBtn.type="button";logBtn.className="secondary";
-  logBtn.textContent="取得這次 Run 的原始 Worker 日誌";
-  logBtn.addEventListener("click",async()=>{
-   logBtn.disabled=true;
-   const generation=progressGeneration,id=progressTaskId;
-   const valid=()=>generation===progressGeneration&&id===progressTaskId&&$("progress-dialog").open;
-   try{
-    text($("progress-log-status"),"已提交 Run "+runId+" 日誌取得請求；工作機完成後會直接顯示。");
-    const req=await window.audioRequestLogs(task.task_id,runId);
-    if(!req)throw Error("後端未接收日誌請求");
-    const files=await window.audioWaitForAsset(req,valid);
-    if(!valid())return;
-    progressRawLog=await(await window.audioAssetBlob(files[0].id)).text();
-    progressArchiveLogLoaded=true;
-    if(!valid())return;
-    renderProgressRawLog();
-    text($("progress-log-status"),"已讀取 Run "+runId+" 原始日誌，可搜尋或查看。");
-   }catch(e){if(valid())text($("progress-log-status"),"原始日誌尚未取得："+e.message);}
-   finally{logBtn.disabled=false;}
-  });
-  section.append(logBtn);
+  const logLink=document.createElement("a");logLink.className="secondary";
+  logLink.textContent="查看 GitHub 原始 Worker 日誌（不轉存 SU）";
+  logLink.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId);
+  logLink.target="_blank";logLink.rel="noopener noreferrer";section.append(logLink);
   const display=document.createElement("div");display.className="progress-job-list";display.textContent="讀取 Job 與 Step…";section.append(display);container.append(section);
   try{
    const data=await request("/actions/runs/"+encodeURIComponent(runId)+"/jobs?per_page=100");
@@ -301,13 +284,10 @@ async function renderRunJobDetails(task){
    try{
     const res=await request("/actions/runs/"+encodeURIComponent(runId)+"/artifacts?per_page=100");
     for(const item of (res.artifacts||[]).filter(x=>!x.expired)){
-     const button=document.createElement("button");button.type="button";button.className="secondary";
-     button.textContent="在 AUDIO 取得 "+(item.name||"Artifact")+" · "+(item.size_in_bytes/1024/1024).toFixed(1)+" MB";
-     button.disabled=Number(item.size_in_bytes||0)>45_000_000;
-     if(button.disabled)button.title="目前站內單檔取得上限為 45MB，保留原始檔案但不假裝可下載";
-     button.addEventListener("click",()=>window.audioRequestArtifact(task.task_id,runId,"any",item.id)
-       .catch(error=>notice(error.message,"error")));
-     artifactsBox.append(button);
+     const link=document.createElement("a");link.className="secondary";
+     link.textContent="GitHub Artifact｜"+(item.name||"Artifact")+" · "+(item.size_in_bytes/1024/1024).toFixed(1)+" MB";
+     link.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId);
+     link.target="_blank";link.rel="noopener noreferrer";artifactsBox.append(link);
     }
    }catch(error){const p=document.createElement("p");p.textContent="目前無法取得 Artifact 清單，請按上方重新整理工作步驟。";artifactsBox.append(p);}
   }catch(e){display.textContent="Job 詳細資料目前無法公開讀取："+e.message;}
