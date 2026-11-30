@@ -455,6 +455,21 @@
    excluded_chapters:[],renumber_selected:true
   }))},"從完本排行新增 "+chosen.length+" 本小說");
  };
+ window.audioReadSavedCoverInfo=async function(sourceUrl){
+  // Public book research only; private review TXT/cover ZIPs never flow here.
+  const u=new URL(sourceUrl);u.hash="";u.protocol=u.protocol.toLowerCase();u.hostname=u.hostname.toLowerCase();
+  const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.href)));
+  const key=[...hash].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,16);
+  const response=await fetch("https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+    "/cover-information/"+key+".json?_="+Date.now(),{cache:"no-store"});
+  if(!response.ok)return null;
+  const record=await response.json(),meta=record?._audio_cache;
+  if(!record?.prompt||!record?.analysis||!meta?.catalog_url)return null;
+  const identity=new URL(meta.catalog_url);identity.hash="";
+  identity.protocol=identity.protocol.toLowerCase();identity.hostname=identity.hostname.toLowerCase();
+  if(identity.href!==u.href)return null;
+  return record;
+ };
  async function savedCatalogKey(url){
   const u=new URL(url);u.hash="";u.protocol=u.protocol.toLowerCase();u.hostname=u.hostname.toLowerCase();
   const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.href)));
