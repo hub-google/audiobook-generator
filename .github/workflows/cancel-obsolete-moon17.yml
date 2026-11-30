@@ -1,0 +1,29 @@
+name: "清理舊版 17Moon 驗證"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cancel-obsolete-moon17.yml"
+permissions:
+  contents: read
+  actions: write
+jobs:
+  cancel_obsolete:
+    name: "只取消已被新版取代的全本 Run 46344470074"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "停止舊版 17Moon 工作，釋放新版工作名額"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OBSOLETE_RUN_ID: "46344470074"
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$OBSOLETE_RUN_ID" --jq .status)
+          echo "obsolete run $OBSOLETE_RUN_ID: $status"
+          if [ "$status" != "completed" ]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$OBSOLETE_RUN_ID/cancel"
+            echo "requested cancellation of obsolete run $OBSOLETE_RUN_ID"
+          else
+            echo "already completed; no cancellation needed"
+          fi
