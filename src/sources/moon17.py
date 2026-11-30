@@ -7,7 +7,8 @@ from .moon17_reader import render_article
 
 class Moon17Source(SourceAdapter):
     source_id = "moon17"
-    version = "5"
+    # Invalidate prior RawText fingerprints produced before paragraph-order repair.
+    version = "6"
     hosts = ("17moon.com", "www.17moon.com")
     plain_http = False
     min_timeout = 30.0
