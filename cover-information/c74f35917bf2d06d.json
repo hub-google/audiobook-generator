@@ -1,0 +1,149 @@
+{
+  "status": "ok",
+  "book_title": "火影：天赋词条，开局大筒木血统",
+  "template_version": "viral-v1",
+  "analysis_method": "editorial_verified_from_saved_scrape_chapters",
+  "prompt_generation_method": "official_viral_v1_template_no_gemini_call",
+  "gemini_used_for_this_prompt": false,
+  "source_run_id": 46339926340,
+  "reviewed_source_chapters": [
+    1,
+    2,
+    3,
+    144,
+    153,
+    215,
+    221
+  ],
+  "research": {
+    "mode": "local_chapter_evidence",
+    "sources": [
+      {
+        "id": "S1",
+        "chapter": 1,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15340934954",
+        "basis": "十六夜在木葉54年入學；詞條泡泡、紅色大筒木血統與等級制度"
+      },
+      {
+        "id": "S2",
+        "chapter": 2,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15340934954",
+        "basis": "十六夜從大筒木舍人複製紅色血統；常態正常瞳孔，白眼啟動會變白"
+      },
+      {
+        "id": "S3",
+        "chapter": 3,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15340934954",
+        "basis": "少年十六夜黑髮藍眸；與日向雛田的重要關係"
+      },
+      {
+        "id": "S4",
+        "chapter": 144,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15342556748",
+        "basis": "十六夜已掌握轉生眼相關力量，詞條與忍界高階戰力對決"
+      },
+      {
+        "id": "S5",
+        "chapter": 153,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15342556748",
+        "basis": "大筒木血統由紅色升為彩色；忍界更高層次的瞳術與次元設定"
+      },
+      {
+        "id": "S6",
+        "chapter": 215,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15342686117",
+        "basis": "最終階段十六夜是白髮、白眼、長角的純血大筒木，掌握輪回轉生眼與時空能力"
+      },
+      {
+        "id": "S7",
+        "chapter": 221,
+        "artifact_url": "https://github.com/hub-google/audiobook-generator/actions/runs/46339926340/artifacts/15342686117",
+        "basis": "十六夜正式冠上大筒木姓氏，成為神級人物；科技化木葉、神樹汲取世界能量"
+      }
+    ]
+  },
+  "story_facts": [
+    {
+      "fact": "主角是十六夜，從木葉忍者學校的平民孤兒開始成長，並非原作的鳴人或佐助。",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "主角天賦詞條系統能看見能力泡泡，具有白、綠、藍、紫、金、紅等級。",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "十六夜曾從大筒木舍人獲得紅級大筒木血統，白眼開啟時瞳孔改為白色。",
+      "source_ids": [
+        "S2"
+      ]
+    },
+    {
+      "fact": "少年時期的十六夜是黑髮藍眸，雛田是劇情中的重要關係角色。",
+      "source_ids": [
+        "S3"
+      ]
+    },
+    {
+      "fact": "其後十六夜獲得轉生眼相關力量，將紅級血統提升為彩色級。",
+      "source_ids": [
+        "S4",
+        "S5"
+      ]
+    },
+    {
+      "fact": "後期十六夜已成為白髮、白眼、長角的純血大筒木，具有輪回轉生眼與異空間能力。",
+      "source_ids": [
+        "S6"
+      ]
+    },
+    {
+      "fact": "故事後期十六夜稱為大筒木十六夜，木葉變成科技都市，神樹吸收星球生命力。",
+      "source_ids": [
+        "S7"
+      ]
+    }
+  ],
+  "analysis": {
+    "故事類型與時代": "火影同人、忍者力量升級、血統進化、異次元神級衝突。敘事從木葉54年的忍者學校推進到木葉79年的科技化忍界。",
+    "世界觀": "忍界、木葉、瞳術與查克拉；十六夜透過詞條系統獲取及升級天賦，最終觸及大筒木純血、輪回轉生眼與神樹。",
+    "主角外觀與身分": "主角是十六夜，不是鳴人或佐助。童年為黑髮藍眸的木葉少年；後期已成為白髮、白眼、長角的純血大筒木十六夜。本次封面採用後期成人進化形態。",
+    "代表性場景": "忍界上空的時空能量與巨大眼形天象；遠景以科技化木葉及神樹輪廓傳達後期世界。",
+    "法寶武器或關鍵物件": "核心識別為紅級升彩級的天賦詞條、白眼／轉生眼／輪回轉生眼，以及神樹。詞條以無文字彩色光點呈現，避免虛構實體武器。",
+    "色彩氣氛與構圖": "1280×720 的高張力電影級忍者奇幻宣傳構圖；白髮神級主角近距離半身特寫，背景巨大瞳術光環、神樹及彩色光點，鮮明藍白和深紫對比。",
+    "應避免畫錯的內容": "不可將開場少年與結局進化形態混為不同人物，不能直接使用動漫改編外觀替代本書主角，不加入未證實的制式衣裝或武器；背景不留大面積空白、圖片不得生成文字或 UI。"
+  },
+  "visual_brief": {
+    "genre": "Naruto-world shinobi progression fantasy, divine bloodline and rainbow-rank talent awakening",
+    "era_and_setting": "the hidden-ninja villages progressing into the futuristic Konoha era, under an interdimensional sky",
+    "core_conflict": "the orphan Izayoi rises from the Ninja Academy through stolen and upgraded talent traits to become the formidable Otsutsuki Izayoi, wielding transcendent ocular powers while the Divine Tree drains life from the shinobi world",
+    "main_character_identity": "adult Otsutsuki Izayoi (originally the black-haired, blue-eyed Konoha orphan Izayoi)",
+    "appearance": "his evolved pure-blood Otsutsuki appearance: luminous white hair, activated pale Byakugan-like eyes, subtle natural Otsutsuki horns, refined youthful male features, an unmistakably commanding divine presence",
+    "clothing": "an original art-directed, elegant high-collared dark ninja battle mantle with pale layered fabric and restrained armor; no borrowed canonical costume, no unsupported clan insignia",
+    "expression_and_action": "a fearless, calculating stare while raising one hand to command powerful blue-white chakra, shimmering space-time energy and a few radiant rainbow-grade talent lights, poised at the edge of a collapsing dimensional rift",
+    "supporting_characters": [],
+    "iconic_story_symbol": "an enormous celestial Tenseigan-inspired eye halo suspended above the shinobi world, with the unmistakable towering Divine Tree silhouette below it",
+    "iconic_prop_or_power": "a sharply defined glowing blue-white evolved ocular power and a constellation of small luminous rainbow-colored talent orbs, purely pictorial without readable system panels or writing",
+    "genre_color_palette": "electric sapphire, brilliant icy cyan and spectral rainbow highlights against midnight indigo, with restrained crimson and gold accents reflecting the talent-rank progression",
+    "lighting_and_mood": "godlike dimensional backlight, sharp luminous chakra edges and storm-lit clouds, an intense ascension-to-divinity mood with striking close-up character expression",
+    "avoid_story_errors": [
+      "Use the adult evolved white-haired Izayoi for this finale-based visual; the early Ninja Academy Izayoi has black hair and blue eyes, and is the same protagonist",
+      "Do not substitute Naruto, Sasuke, Toneri, or another franchise character for Izayoi; do not depict a generic ancient Chinese cultivator",
+      "Do not claim an invented exact canonical costume or weapon, and do not depict unverified events as established novel facts",
+      "Talent traits appear only as abstract luminous colored orbs; never render readable text, icons, user-interface panels, or letters"
+    ]
+  },
+  "prompt": "Create a high-impact viral Chinese web-novel and micro-drama thumbnail, cinematic 16:9 widescreen, designed to remain instantly readable on a small mobile screen.\n\nGENRE AND STORY:\nGenre: Naruto-world shinobi progression fantasy, divine bloodline and rainbow-rank talent awakening.\nEra and setting: the hidden-ninja villages progressing into the futuristic Konoha era, under an interdimensional sky.\nCore dramatic conflict: the orphan Izayoi rises from the Ninja Academy through stolen and upgraded talent traits to become the formidable Otsutsuki Izayoi, wielding transcendent ocular powers while the Divine Tree drains life from the shinobi world.\n\nMAIN CHARACTER:\nOne visually striking adult Otsutsuki Izayoi (originally the black-haired, blue-eyed Konoha orphan Izayoi) dominates the foreground in a tight waist-up cinematic portrait. The protagonist has his evolved pure-blood Otsutsuki appearance: luminous white hair, activated pale Byakugan-like eyes, subtle natural Otsutsuki horns, refined youthful male features, an unmistakably commanding divine presence, wears an original art-directed, elegant high-collared dark ninja battle mantle with pale layered fabric and restrained armor; no borrowed canonical costume, no unsupported clan insignia, and displays a fearless, calculating stare while raising one hand to command powerful blue-white chakra, shimmering space-time energy and a few radiant rainbow-grade talent lights, poised at the edge of a collapsing dimensional rift. The face is large, sharp, attractive, emotionally intense, unobstructed, and occupies 35 to 45 percent of the image height.\n\nSUPPORTING CHARACTERS:\nNo supporting character is required; use story-specific environmental elements instead. Use zero to two supporting characters only. They remain clearly secondary and must not compete with the protagonist's face.\n\nSTORY ICON:\nA huge, instantly recognizable an enormous celestial Tenseigan-inspired eye halo suspended above the shinobi world, with the unmistakable towering Divine Tree silhouette below it rises behind the protagonist as the dominant background symbol. Include a sharply defined glowing blue-white evolved ocular power and a constellation of small luminous rainbow-colored talent orbs, purely pictorial without readable system panels or writing as a clearly visible story-specific element.\n\nFIXED THUMBNAIL COMPOSITION:\nDense layered poster composition: foreground protagonist, middle-ground supporting characters, monumental story symbol in the background. Characters fill most of the frame. No wide establishing shot, no tiny or distant protagonist, no empty landscape, no large blank sky, and no minimalist composition. Keep every important face above the lower title zone. The lower 35 percent remains visually rich but slightly darker, lower-contrast and less detailed so a large two-line title can be overlaid without an empty text box. Strong separation between faces and background, bold silhouettes, dramatic rim lighting, radiant backlight, cinematic depth, particles, atmospheric energy, premium promotional-poster polish.\n\nCOLOR AND MOOD:\nelectric sapphire, brilliant icy cyan and spectral rainbow highlights against midnight indigo, with restrained crimson and gold accents reflecting the talent-rank progression. godlike dimensional backlight, sharp luminous chakra edges and storm-lit clouds, an intense ascension-to-divinity mood with striking close-up character expression. Vivid colors, deep blacks, brilliant highlights, sharp facial detail, realistic premium Chinese drama promotional-poster aesthetic, sensational but coherent, highly clickable at thumbnail size.\n\nSTORY-SPECIFIC AVOIDANCE:\nUse the adult evolved white-haired Izayoi for this finale-based visual; the early Ninja Academy Izayoi has black hair and blue eyes, and is the same protagonist; Do not substitute Naruto, Sasuke, Toneri, or another franchise character for Izayoi; do not depict a generic ancient Chinese cultivator; Do not claim an invented exact canonical costume or weapon, and do not depict unverified events as established novel facts; Talent traits appear only as abstract luminous colored orbs; never render readable text, icons, user-interface panels, or letters.\n\nSTRICT OUTPUT:\nOne coherent scene, not a collage or split panel. No text, no Chinese characters, no English letters, no numbers, no logo, no watermark, no signature, no frame, and no UI.",
+  "_audio_cache": {
+    "schema_version": 1,
+    "catalog_url": "https://www.69shuba.com/book/88746/",
+    "book_title": "火影：天赋词条，开局大筒木血统",
+    "template_version": "viral-v1",
+    "saved_at": "2026-12-01T00:00:00+00:00",
+    "evidence": "directly checked archived raw chapter artifacts",
+    "generation_source": "source-grounded human editorial + Python fixed prompt template; not Gemini"
+  }
+}
