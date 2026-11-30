@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from src.sources.moon17 import Moon17Source
 from src.sources.http_client import fetch_page
-from src.sources.moon17_reader import _icon_character
+from src.sources.moon17_reader import _icon_character, _readable_orientation
 from bs4.element import NavigableString, Tag
 
 CASES = {
@@ -66,17 +66,26 @@ def diagnose(url):
             flagged = "js-reversed-text" in (p.get("class") or [])
             raw_metrics = metrics(raw_text)
             reverse_metrics = metrics(reversed_text)
+            chosen = _readable_orientation(units, flagged)
             rows.append({"flagged": flagged, "raw":raw_metrics,
-                         "reversed":reverse_metrics,
-                         "flag_is_better": (
-                             (reverse_metrics if flagged else raw_metrics)["leading_punctuation"]
-                             < (raw_metrics if flagged else reverse_metrics)["leading_punctuation"]
-                         )})
+                         "reversed":reverse_metrics, "chosen":metrics(chosen),
+                         "chose_alternative":chosen != (reversed_text if flagged else raw_text),
+                         "raw_end_bad":raw_text.endswith(("“","「","（","(","，","：")),
+                         "reversed_end_bad":reversed_text.endswith(("“","「","（","(","，","："))})
         # Invoke the actual parser for identical navigation and integrity checks.
         _, rendered_body, _, target = source._page(raw, url_now)
         result = {"page":len(reports)+1, "paragraphs":len(rows),
                   "post_render":metrics(rendered_body),
                   "flagged":sum(x["flagged"] for x in rows),
+                  "residual":[{"ordinal":i+1,"length":row["chosen"]["length"],
+                               "flagged":row["flagged"],
+                               "raw_bad":row["raw"]["leading_punctuation"],
+                               "reversed_bad":row["reversed"]["leading_punctuation"],
+                               "raw_end_good":row["raw"]["trailing_good"],
+                               "rev_end_good":row["reversed"]["trailing_good"],
+                               "raw_end_bad":row["raw_end_bad"],
+                               "rev_end_bad":row["reversed_end_bad"]}
+                              for i,row in enumerate(rows) if row["chosen"]["leading_punctuation"]],
                   "flagged_bad_start":sum(x["reversed" if x["flagged"] else "raw"]["leading_punctuation"] for x in rows),
                   "alternate_bad_start":sum(x["raw" if x["flagged"] else "reversed"]["leading_punctuation"] for x in rows),
                   "suspicious_paragraphs":[{"ordinal":i+1,"flagged":row["flagged"],
@@ -104,7 +113,7 @@ def main():
                    "pages":[{"page":p["page"],"original_bad":p["flagged_bad_start"],
                              "alternative_bad":p["alternate_bad_start"],
                              "post_fix_bad":p["post_render"]["leading_punctuation"],
-                             "line_count":p["post_render"]["lines"]}
+                             "line_count":p["post_render"]["lines"], "residual":p["residual"]}
                             for p in value.get("pages",[])]}
         print(json.dumps(summary,ensure_ascii=False),flush=True)
     with open("moon17-diagnostic.json","w",encoding="utf-8") as output:
