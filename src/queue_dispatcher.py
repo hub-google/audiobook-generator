@@ -538,6 +538,34 @@ class Dispatcher:
                     failed_names = [name for name, state in (("TXT", scrape), ("封面", cover)) if state.get("status") == "failed"]
                     new_status, reason = "needs_attention", "preflight_failed:" + ",".join(failed_names)
                 elif statuses == {"completed"}:
+                    # A user may explicitly authorize completing an already
+                    # reviewed, manually-covered task while away.  Only this
+                    # opt-in task flag may bypass the waiting_review UI; both
+                    # preflight Runs and immutable source identities must be
+                    # verified before advancing to the existing processing gate.
+                    review = task.get("ad_review") or {}
+                    manual = (task.get("profile_snapshot") or {}).get("manual_cover") or {}
+                    authorized = (
+                        task.get("auto_start_after_verified_preflight") is True
+                        and review.get("status") == "approved"
+                        and review.get("raw_fingerprint")
+                        and review.get("scrape_run_id") == task.get("scrape_run_id")
+                        and manual.get("source") == "manual_upload"
+                        and bool(manual.get("sha256"))
+                        and scrape_run and cover_run
+                        and scrape_run.get("conclusion") == "success"
+                        and cover_run.get("conclusion") == "success"
+                        and int(scrape_run["id"]) == int(task.get("scrape_run_id") or 0)
+                        and int(cover_run["id"]) == int(task.get("cover_run_id") or 0)
+                    )
+                    if authorized:
+                        task.update({
+                            "workflow_phase": "processing", "status": "queued",
+                            "run_id": None, "processing_run_id": None,
+                            "reason": None, "retry_at": None,
+                        })
+                        changed = True
+                        continue
                     new_status, reason = "waiting_review", None
                 else:
                     new_status, reason = "preparing_assets", None
