@@ -46,6 +46,68 @@ def _get(path, token, repo):
     return json.loads(base64.b64decode(record["content"])), record["sha"]
 
 
+def stage_cache_path(catalog_url, stage):
+    if stage not in ("introduction", "draft"):
+        raise ValueError("Unknown AUDIO preflight stage")
+    identity = hashlib.sha256(normalize_catalog_url(catalog_url).encode("utf-8")).hexdigest()[:16]
+    return f"cover-stages/{identity}/{stage}.json"
+
+
+def load_stage_result(catalog_url, book_title, stage, *, token=None, repo=None, template_version=None):
+    token, repo = _client(token, repo)
+    if not token or not repo:
+        return None
+    try:
+        record, _ = _get(stage_cache_path(catalog_url, stage), token, repo)
+    except (requests.RequestException, ValueError, KeyError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    meta = record.get("_audio_stage") or {}
+    if (meta.get("stage") != stage
+        or meta.get("catalog_url") != normalize_catalog_url(catalog_url)
+        or meta.get("book_title") != str(book_title).strip()
+        or template_version is not None and str(meta.get("template_version")) != str(template_version)):
+        return None
+    result = record.get("data")
+    return result if isinstance(result, dict) and result else None
+
+
+def save_stage_result(catalog_url, book_title, stage, data, *, token=None, repo=None, template_version=None):
+    token, repo = _client(token, repo)
+    if not token or not repo:
+        return False
+    if not isinstance(data, dict) or not data:
+        raise ValueError("Cannot cache an empty AUDIO preflight stage")
+    path = stage_cache_path(catalog_url, stage)
+    record = {"_audio_stage": {
+        "schema_version": CACHE_SCHEMA,
+        "stage": stage,
+        "catalog_url": normalize_catalog_url(catalog_url),
+        "book_title": str(book_title).strip(),
+        "template_version": str(template_version or ""),
+        "saved_at": datetime.now(timezone.utc).isoformat(),
+    }, "data": data}
+    content = base64.b64encode((json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")).decode("ascii")
+    for attempt in range(3):
+        _, sha = _get(path, token, repo)
+        body = {"message": f"AUDIO cache verified {stage} stage",
+                "content": content, "branch": CACHE_BRANCH}
+        if sha:
+            body["sha"] = sha
+        response = requests.put(
+            f"https://api.github.com/repos/{repo}/contents/{path}",
+            json=body,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+            timeout=30,
+        )
+        if response.status_code in (200, 201):
+            return True
+        if response.status_code not in (409, 422) or attempt == 2:
+            response.raise_for_status()
+    return False
+
+
 def load_cover_information(catalog_url, book_title="", *, token=None, repo=None, template_version=None):
     token, repo = _client(token, repo)
     if not token or not repo:
