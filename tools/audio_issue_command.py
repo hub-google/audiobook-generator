@@ -152,7 +152,8 @@ def build_book(entry, issue_number):
     parsed = load_catalog_cache(url)
     if parsed is None:
         parsed = parse_catalog(url)
-        if parsed.get("success") and parsed.get("total_chapters"):
+        if (parsed.get("success") and parsed.get("total_chapters")
+                and parsed.get("source_id") and parsed.get("chapter_titles")):
             save_catalog_cache(build_preview(url, parsed=parsed))
     if not parsed.get("success") or not parsed.get("total_chapters"):
         raise RuntimeError("Live or cached catalog parsing failed")
