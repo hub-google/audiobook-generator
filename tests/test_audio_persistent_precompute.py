@@ -229,6 +229,7 @@ def test_cover_information_reuses_persisted_draft_with_zero_gemini_calls(tmp_pat
 def test_github_actions_missing_credentials_do_not_regenerate(monkeypatch):
     import pytest
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only-key")
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GH_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
