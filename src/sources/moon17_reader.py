@@ -10,6 +10,34 @@ from .base import SourceParseError
 from .moon17_glyphs import ICON_GLYPHS
 
 
+# The public reader occasionally marks paragraphs with an inconsistent
+# js-reversed-text class (observed in six live chapters). Prefer the marked
+# orientation, but correct it when the result begins with a sentence-ending
+# punctuation mark AND the opposite orientation ends with proper punctuation.
+# This is intentionally conservative: ambiguity stays for the chapter-level
+# integrity check instead of silently accepting scrambled prose.
+_SENTENCE_END = ("。", "！", "？", "”", "」", "；")
+_BAD_LEADING = ("。", "，", "？", "！", "”", "」", "：")
+_BAD_TRAILING = ("“", "「", "（", "(", "，", "：")
+
+
+def _readable_orientation(units, reverse_flag):
+    forward = "".join(units)
+    backward = "".join(reversed(units))
+    preferred = backward if reverse_flag else forward
+    alternative = forward if reverse_flag else backward
+    current = preferred.strip()
+    candidate = alternative.strip()
+    if (len(current) >= 12
+            and current.startswith(_BAD_LEADING)
+            and not candidate.startswith(_BAD_LEADING)
+            and candidate.endswith(_SENTENCE_END)
+            and (current.endswith(_BAD_TRAILING)
+                 or not current.endswith(_SENTENCE_END))):
+        return alternative
+    return preferred
+
+
 def _icon_character(node):
     classes = node.get("class", ())
     ids = [re.fullmatch(r"icon-(\d+)", cls) for cls in classes]
@@ -35,10 +63,9 @@ def render_article(article):
                     units.append(child.get_text("", strip=False))
             else:
                 raise SourceParseError("月亮小說網正文包含無法辨識的節點")
-        if reversed_paragraph:
-            units.reverse()
+        rendered = _readable_orientation(units, reversed_paragraph)
         paragraph.clear()
-        paragraph.append("".join(units))
+        paragraph.append(rendered)
         paragraph.attrs.pop("class", None)
     if article.select_one("i[class^='icon-'], i[class*=' icon-']"):
         raise SourceParseError("月亮小說網正文仍有未還原字型字元")
