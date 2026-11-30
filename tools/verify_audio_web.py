@@ -379,13 +379,11 @@ def main():
             # This is a browser-level simulation only; not a production Artifact E2E.
             desktop.evaluate("""() => {
               window.__reviewPartialRequests=[];
-              window.__previousRequestArtifact=window.audioRequestArtifact;
-              window.__previousWaitAsset=window.audioWaitForAsset;
-              window.audioRequestArtifact=async (id,run,kind) => {
+              window.__previousGitHubReview=window.audioGitHubReview;
+              window.audioGitHubReview=async (id,run,kind) => {
                 window.__reviewPartialRequests.push({id,run,kind});
-                return "smoke-"+kind;
+                return null; // Simulate a missing GitHub preview; preserve direct-index read path.
               };
-              window.audioWaitForAsset=async () => {throw Error("partial-review smoke, no real asset");};
               queue.queue.find(t=>t.task_id==="book-smoke-review").cover_run_id=null;
               window.openReview("book-smoke-review");
             }""")
@@ -397,8 +395,7 @@ def main():
             desktop.locator("#review-cancel").click()
             desktop.evaluate("""() => {
               queue.queue.find(t=>t.task_id==="book-smoke-review").cover_run_id=123457;
-              window.audioRequestArtifact=window.__previousRequestArtifact;
-              window.audioWaitForAsset=window.__previousWaitAsset;
+              window.audioGitHubReview=window.__previousGitHubReview;
             }""")
             # Retain security regression coverage for the backwards-compatible combined dialog.
             desktop.evaluate("window.openReview('book-smoke-review')")
