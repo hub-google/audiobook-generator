@@ -272,15 +272,23 @@
    }
    if(taskId!==selected||!$("review-dialog").open||coverEvidence)return;
    state.prompt=String(data.prompt);
-   text($("review-cover-analysis"),JSON.stringify({
-     research:data.research||{},story_facts:data.story_facts||[],
-     analysis:data.analysis,visual_brief:data.visual_brief||{}
-   },null,2));
+   const originalSourceReview=data.analysis_method==="editorial_verified_from_saved_scrape_chapters";
+   const sourceLabel=originalSourceReview?
+    "已載入本書原文章節核對的視覺分析及完整 HF Prompt（未呼叫 Gemini）。\n封面圖片尚待獨立生成與驗證。":
+    "已載入本書已儲存的小說分析與 HF Prompt；封面圖片尚需獨立驗證 Manifest。";
+   text($("review-cover-analysis"),
+    (originalSourceReview?"資料來源：已保存的原文章節核對（非 Gemini 生成）\n\n":"")+
+    JSON.stringify({
+      review_method:data.analysis_method||"Gemini verified",
+      reviewed_source_chapters:data.reviewed_source_chapters||[],
+      research:data.research||{},story_facts:data.story_facts||[],
+      analysis:data.analysis,visual_brief:data.visual_brief||{}
+    },null,2));
    text($("review-cover-prompt"),state.prompt);
    $("review-cover-analysis").classList.remove("is-unavailable");
    $("review-cover-prompt").classList.remove("is-unavailable");
    $("review-copy-prompt").disabled=!state.prompt.trim();
-   text($("review-cover-status"),"已載入本書已儲存的小說分析與 HF Prompt；封面圖片尚需獨立驗證 Manifest。");
+   text($("review-cover-status"),sourceLabel);
   }catch(_error){ /* Cloud review ZIP can still be loaded normally. */ }
  }
 
