@@ -289,7 +289,7 @@
     let assets=null;
     try{
      if(typeof window.audioCachedReview==="function")
-      assets=await window.audioCachedReview(selected,runId,k);
+      assets=await window.audioCachedReview(selected,runId,k,valid);
     }catch(_error){ /* Cache lookup failures use the original verified transfer. */ }
     if(assets?.length)return {assets,origin:"cache"};
     const requestId=await window.audioRequestArtifact(selected,runId,k);
