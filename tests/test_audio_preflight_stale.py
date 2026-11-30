@@ -65,3 +65,73 @@ def test_successful_preflight_has_no_error_diagnosis():
     scrape = {"id": 100, "status": "completed", "conclusion": "success"}
     cover = {"id": 101, "status": "completed", "conclusion": "success"}
     assert preflight_failure_reason({}, scrape, cover) is None
+
+
+def test_explicitly_approved_manual_cover_advances_to_processing_only_on_both_successes():
+    from unittest.mock import Mock
+    from src.queue_dispatcher import Dispatcher
+    task_id = "book-20261125-fa954c09"
+    task = {
+        "task_id": task_id,
+        "workflow_phase": "preflight",
+        "status": "preparing_assets",
+        "scrape_run_id": 100,
+        "cover_run_id": 200,
+        "auto_start_after_verified_preflight": True,
+        "profile_snapshot": {"manual_cover": {
+            "source": "manual_upload", "sha256": "a" * 64,
+        }},
+        "ad_review": {"status": "approved", "raw_fingerprint": "b" * 64,
+                      "scrape_run_id": 100, "remove_patterns": []},
+        "stages": {
+            "scrape": {"status": "running", "run_id": 100},
+            "cover": {"status": "running", "run_id": 200},
+        },
+    }
+    scrape = {"id": 100, "status": "completed", "conclusion": "success",
+              "display_title": "【TXT抓取】Test｜" + task_id}
+    cover = {"id": 200, "status": "completed", "conclusion": "success",
+             "display_title": "【封面與Gemini】Test｜" + task_id}
+    d = Dispatcher("owner/repo", "token")
+    d.runs = Mock(return_value=[scrape])
+    d.cover_runs = Mock(return_value=[cover])
+    result, changed = d.reconcile({"queue": [task], "completed": []})
+    assert changed
+    assert result["queue"][0]["status"] == "queued"
+    assert result["queue"][0]["workflow_phase"] == "processing"
+    assert result["queue"][0]["processing_run_id"] is None
+
+    # A cover failure must never auto-publish even if the opt-in flag exists.
+    task["workflow_phase"] = "preflight"
+    task["status"] = "preparing_assets"
+    cover["conclusion"] = "failure"
+    again, changed = d.reconcile({"queue": [task], "completed": []})
+    assert changed
+    assert again["queue"][0]["workflow_phase"] == "preflight"
+    assert again["queue"][0]["status"] == "preparing_assets"
+
+
+def test_no_explicit_opt_in_preserves_manual_review_before_youtube():
+    from unittest.mock import Mock
+    from src.queue_dispatcher import Dispatcher
+    task = {
+        "task_id": "book-20261125-fa954c09",
+        "workflow_phase": "preflight", "status": "preparing_assets",
+        "scrape_run_id": 100, "cover_run_id": 200,
+        "stages": {
+            "scrape": {"status": "running", "run_id": 100},
+            "cover": {"status": "running", "run_id": 200},
+        },
+    }
+    d = Dispatcher("owner/repo", "token")
+    d.runs = Mock(return_value=[{
+        "id": 100, "status": "completed", "conclusion": "success",
+        "display_title": "【TXT抓取】Book｜book-20261125-fa954c09",
+    }])
+    d.cover_runs = Mock(return_value=[{
+        "id": 200, "status": "completed", "conclusion": "success",
+        "display_title": "【封面與Gemini】Book｜book-20261125-fa954c09",
+    }])
+    result, changed = d.reconcile({"queue": [task], "completed": []})
+    assert changed
+    assert result["queue"][0]["status"] == "waiting_review"
