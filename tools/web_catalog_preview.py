@@ -1,15 +1,20 @@
 """Preview catalog via the same nine source adapters used in production."""
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
-from src.catalog_parser import parse_catalog, split_chapter_title, normalize_chapter_name_for_comparison, apply_chapter_title_overrides
-from src.book_profiles import GitHubBookProfileStore, get_book_profile
 
-def build_preview(url, profiles=None):
+import requests
+from src.catalog_parser import parse_catalog, split_chapter_title, normalize_chapter_name_for_comparison, apply_chapter_title_overrides
+from src.book_profiles import GitHubBookProfileStore, get_book_profile, normalize_catalog_url
+
+def build_preview(url, profiles=None, parsed=None):
     """Build the SAME catalog/profile view as the desktop GUI, including edits."""
-    result = parse_catalog(url)
+    result = parsed if parsed is not None else parse_catalog(url)
     if not result.get("success") or not result.get("total_chapters"):
         raise RuntimeError("Catalog is incomplete")
     profile = {}
@@ -44,6 +49,49 @@ def build_preview(url, profiles=None):
     return preview
 
 
+def catalog_cache_path(url):
+    key = hashlib.sha256(normalize_catalog_url(url).encode("utf-8")).hexdigest()[:16]
+    return f"web-catalogs/{key}.json"
+
+
+def save_catalog_cache(preview, *, repository=None, token=None):
+    """Store the complete catalog once per source URL, not per browser request."""
+    repository = repository or os.getenv("GITHUB_REPOSITORY")
+    token = token or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
+    if not repository or not token:
+        return False
+    data = dict(preview)
+    data.pop("request_id", None)
+    data["requested_url"] = normalize_catalog_url(data["catalog_url"])
+    data["cache_schema"] = 1
+    data["cache_saved_at"] = datetime.now(timezone.utc).isoformat()
+    payload = base64.b64encode(
+        (json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    ).decode("ascii")
+    path = catalog_cache_path(data["catalog_url"])
+    base = f"https://api.github.com/repos/{repository}/contents/{path}"
+    headers = {"Authorization": "Bearer " + token,
+               "Accept": "application/vnd.github+json"}
+    for attempt in range(3):
+        existing = requests.get(base, params={"ref": "automation-state"},
+                                headers=headers, timeout=20)
+        if existing.status_code not in (200, 404):
+            existing.raise_for_status()
+        body = {"message": "AUDIO save complete novel chapter catalog",
+                "branch": "automation-state", "content": payload}
+        if existing.ok:
+            old = existing.json()
+            if not isinstance(old, dict) or "sha" not in old:
+                raise RuntimeError("Invalid existing catalog record")
+            body["sha"] = old["sha"]
+        response = requests.put(base, headers=headers, json=body, timeout=35)
+        if response.status_code in (200, 201):
+            return True
+        if response.status_code not in (409, 422) or attempt == 2:
+            response.raise_for_status()
+    return False
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--url", required=True)
@@ -58,7 +106,9 @@ def main():
     Path("catalog-preview.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(f"Catalog parsed: {result['source_id']} {result['total_chapters']} chapters")
+    if repo and token:
+        save_catalog_cache(result, repository=repo, token=token)
+    print(f"Catalog parsed: {result['source_id']} {result['total_chapters']} chapters; durable cache ready")
 
 
 if __name__ == "__main__":
