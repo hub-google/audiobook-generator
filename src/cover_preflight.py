@@ -198,8 +198,9 @@ def _run_review_stage(config):
         },
     )
     # Store the reviewed result once; the UI and subsequent preflight Runs reuse it.
-    save_cover_information(config["catalog_url"], config["book_title"], reviewed,
-                           template_version=COVER_TEMPLATE_VERSION)
+    if config.get("catalog_url"):
+        save_cover_information(config["catalog_url"], config["book_title"], reviewed,
+                               template_version=COVER_TEMPLATE_VERSION)
 
 
 def _write_manifest(config, args, cover_path: Path, prompt_path: Path, cover_dir: Path):
