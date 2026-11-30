@@ -54,6 +54,35 @@ def catalog_cache_path(url):
     return f"web-catalogs/{key}.json"
 
 
+def load_catalog_cache(catalog_url, *, repository=None, token=None):
+    repository = repository or os.getenv("GITHUB_REPOSITORY")
+    token = token or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
+    if not repository or not token:
+        return None
+    response = requests.get(
+        f"https://api.github.com/repos/{repository}/contents/{catalog_cache_path(catalog_url)}",
+        params={"ref": "automation-state"},
+        headers={"Authorization": "Bearer " + token,
+                 "Accept": "application/vnd.github+json"},
+        timeout=20,
+    )
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    try:
+        data = json.loads(base64.b64decode(response.json()["content"]))
+    except (ValueError, KeyError, TypeError):
+        return None
+    if (not isinstance(data, dict)
+        or data.get("cache_schema") != 1
+        or data.get("requested_url") != normalize_catalog_url(data.get("catalog_url"))
+        or len(data.get("chapter_titles") or []) != data.get("total_chapters")
+        or not data.get("catalog_identity")):
+        return None
+    data["success"] = True
+    return data
+
+
 def save_catalog_cache(preview, *, repository=None, token=None):
     """Store the complete catalog once per source URL, not per browser request."""
     repository = repository or os.getenv("GITHUB_REPOSITORY")
