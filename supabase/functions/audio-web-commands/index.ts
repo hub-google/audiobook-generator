@@ -138,7 +138,7 @@ async function stageAsset(req) {
 }
 async function listAssets(req){
  const user=await userOf(req),id=new URL(req.url).searchParams.get("request_id")||"";
- if(!/^[0-9a-f-]{36}[/][0-9a-f-]{36}[.]jpg$/.test(key))
+ if(!/^[0-9a-f-]{36}$/.test(id)) throw Object.assign(new Error("操作識別碼無效"),{status:400});
  const {data:cmd,error:err}=await admin.from("Audio_Commands")
   .select("id").eq("request_id",id).eq("requested_by",user.id).maybeSingle();
  if(err||!cmd)throw Object.assign(new Error("找不到所要求的工作"),{status:404});
