@@ -193,12 +193,6 @@
   if(hash!==sha)throw Error("縮圖 SHA-256 與本次審核索引不符");
   return new Blob([bytes],{type:"image/jpeg"});
  };
- window.audioRequestArtifact=async function(taskId,runId){
-  if(!taskId||!Number.isSafeInteger(Number(runId))||Number(runId)<1)
-   throw Error("GitHub Run 識別碼無效");
-  window.open("https://github.com/"+REPO+"/actions/runs/"+runId,"_blank","noopener,noreferrer");
- };
- window.audioRequestLogs=window.audioRequestArtifact;
  async function appendAssetActions(row,container){
   if(row.status!=="completed")return;
   const link=document.createElement("a");
