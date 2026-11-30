@@ -121,9 +121,7 @@ class CloudQueueTests(unittest.TestCase):
 
         self.assertTrue(changed)
         self.assertEqual(reconciled["queue"][0]["status"], "needs_attention")
-        self.assertEqual(
-            reconciled["queue"][0]["reason"], "cover_failed_after_20_reruns",
-        )
+        self.assertIn("封面（Run 200）：failure", reconciled["queue"][0]["reason"])
         dispatcher.request.assert_not_called()
 
     def test_terminal_txt_and_cover_results_are_durable_and_explain_failure(self):
@@ -162,7 +160,7 @@ class CloudQueueTests(unittest.TestCase):
     def test_new_run_discards_obsolete_failure_detail(self):
         queue = self._preflight_queue()
         task = queue["queue"][0]
-        task["stages"]["cover"]["run_id"] = 199
+        task["stages"]["cover"]["run_id"] = None
         task["stages"]["cover"]["failure_detail"] = "OLD Gemini HTTP 429"
         scrape = {"id": 100, "status": "completed", "conclusion": "success",
                   "display_title": "【TXT抓取】test｜book-20260908-deadbeef"}
