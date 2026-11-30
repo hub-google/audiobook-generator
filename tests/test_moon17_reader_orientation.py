@@ -41,3 +41,19 @@ def test_parser_still_rejects_multiple_corrupt_paragraphs():
     source = Moon17Source()
     with pytest.raises(SourceParseError, match="文字順序異常"):
         source._check_text("。錯誤順序\n。錯誤順序\n。錯誤順序")
+
+
+def test_short_mislabeled_dialogue_uses_punctuation_evidence():
+    source = "大家都平安。"
+    soup = BeautifulSoup(
+        f'<article><p class="js-reversed-text">{source}</p><p>{"".join(reversed(source))}</p></article>',
+        "html.parser",
+    )
+    render_article(soup.article)
+    assert [node.get_text() for node in soup.select("p")] == [source, source]
+
+
+def test_ambiguous_both_end_punctuation_is_not_guessed():
+    text = "。確實如此。"
+    assert _readable_orientation(list(text), False) == text
+    assert _readable_orientation(list(text), True) == text[::-1]
