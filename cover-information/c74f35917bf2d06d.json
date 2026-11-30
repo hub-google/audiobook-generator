@@ -1,0 +1,107 @@
+{
+  "status": "ok",
+  "book_title": "火影：天赋词条，开局大筒木血统",
+  "author": "终有烟霞",
+  "source": "public book synopsis corroborated by author listing; source-grounded editorial cover brief",
+  "synopsis": "十六夜胎穿至忍者世界，與鳴人、佐助同屆，一歲時覺醒天賦詞條系統。系統能在擊敗對手後獲得詞條，新手禮包則提供一次複製機會。十六夜放棄複製鳴人的仙人之體，轉而選擇大筒木舍人身上的大筒木血統。",
+  "story_facts": [
+    {
+      "fact": "主角十六夜胎穿到忍者世界，與鳴人、佐助同屆",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "十六夜一歲時覺醒天賦詞條系統",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "擊敗對手後有機率取得對方的天賦詞條",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "新手禮包提供一次複製天賦詞條的機會",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "十六夜原想從鳴人身上複製仙人之體",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "十六夜後來決定把這次複製機會用在隨父親來到地球的大筒木舍人身上",
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "fact": "故事的關鍵成長軸線是忍者世界中取得與運用大筒木血統",
+      "source_ids": [
+        "S1"
+      ]
+    }
+  ],
+  "analysis": {
+    "故事類型與時代": "《火影忍者》世界觀下的同人穿越、忍術戰鬥、天賦詞條系統成長題材。原作公開簡介確認主角與鳴人、佐助同屆。",
+    "世界觀": "木葉忍村與忍者世界。主角可透過擊敗對手獲得詞條，並有一次複製詞條的機會；血統選擇與大筒木舍人有關。",
+    "主角外觀與身分": "主角名為十六夜，是胎穿到忍界的少年。公開簡介未明確描述外貌；任何髮色與服裝均僅屬封面美術設計，不宣稱原著設定。",
+    "代表性場景": "可用木葉村忍者街道與遠方忍者屋頂構成創意場景，象徵主角成長所處的忍界；不宣稱某個具體事件發生在畫面中的地點。",
+    "法寶武器或關鍵物件": "主軸是抽取與複製的天賦詞條，尤其是大筒木血統。封面可將此系統抽象化為紅色發光卡片狀符號，符號為視覺化設計，不宣稱存在實體法寶。",
+    "色彩氣氛與構圖": "電影式16:9近景，十六夜前景大比例，忍村及大筒木血統的發光月輪符號在背景；深藍、緋紅、冷白，強輪廓光。",
+    "應避免畫錯的內容": "不要把十六夜直接畫成鳴人、佐助或大筒木舍人；不要把「複製詞條」描繪為原著確定存在的實體神器；不捏造主角官方外貌。"
+  },
+  "visual_brief": {
+    "genre": "Naruto-inspired Chinese ninja-world fan-fiction, reincarnation and talent-copying progression",
+    "era_and_setting": "a shinobi village at dusk in a fictional Konoha-era ninja world, shadowy tiled roofs and forest-covered hills",
+    "core_conflict": "a young reincarnated shinobi choosing the extraordinary Otsutsuki bloodline instead of a more conventional inherited talent",
+    "main_character_identity": "Izayoi, the original reincarnated young shinobi protagonist, NOT Naruto, Sasuke or Toneri",
+    "appearance": "an original interpretation with short tousled dark hair, youthful face, focused eyes; his exact appearance is NOT described in the available source",
+    "clothing": "original navy and charcoal shinobi fieldwear with utility straps and subtle village-inspired details, no copied canonical character costume",
+    "expression_and_action": "a concentrated, determined look as one hand reaches toward a luminous red abstract talent-copy interface",
+    "supporting_characters": [],
+    "iconic_story_symbol": "an enormous pale lunar disk above the distant shinobi rooftops, a creative visual allusion to the Otsutsuki legacy rather than a literal scene from the book",
+    "iconic_prop_or_power": "a clearly visible hovering red symbolic ability panel indicating the talent-copying system, with no readable text or physical artifact claims",
+    "genre_color_palette": "deep midnight cobalt and indigo shadows, bright crimson ability-glow, icy ivory moonlight, warm amber accents",
+    "lighting_and_mood": "dynamic cinematic rim lighting with restrained red chakra-like visual energy, dramatic heroic tension and strong visual contrast",
+    "avoid_story_errors": [
+      "Do not portray Naruto, Sasuke or Toneri as the protagonist",
+      "Do not claim an official canonical hairstyle, outfit or dojutsu for Izayoi",
+      "The red talent interface is symbolic art direction, not a confirmed physical relic",
+      "No fantasy cultivation swords, xianxia robes, or unrelated Chinese immortal imagery",
+      "No textual glyphs or labels inside the generated art"
+    ]
+  },
+  "prompt": "Create a high-impact viral Chinese web-novel and micro-drama thumbnail, cinematic 16:9 widescreen, designed to remain instantly readable on a small mobile screen.\n\nGENRE AND STORY:\nGenre: Naruto-inspired Chinese ninja-world fan-fiction, reincarnation and talent-copying progression.\nEra and setting: a shinobi village at dusk in a fictional Konoha-era ninja world, shadowy tiled roofs and forest-covered hills.\nCore dramatic conflict: a young reincarnated shinobi choosing the extraordinary Otsutsuki bloodline instead of a more conventional inherited talent.\n\nMAIN CHARACTER:\nOne visually striking Izayoi, the original reincarnated young shinobi protagonist, NOT Naruto, Sasuke or Toneri dominates the foreground in a tight waist-up cinematic portrait. The protagonist has an original interpretation with short tousled dark hair, youthful face, focused eyes; his exact appearance is NOT described in the available source, wears original navy and charcoal shinobi fieldwear with utility straps and subtle village-inspired details, no copied canonical character costume, and displays a concentrated, determined look as one hand reaches toward a luminous red abstract talent-copy interface. The face is large, sharp, attractive, emotionally intense, unobstructed, and occupies 35 to 45 percent of the image height.\n\nSUPPORTING CHARACTERS:\nNo supporting character is required; use story-specific environmental elements instead. Use zero to two supporting characters only. They remain clearly secondary and must not compete with the protagonist's face.\n\nSTORY ICON:\nA huge, instantly recognizable an enormous pale lunar disk above the distant shinobi rooftops, a creative visual allusion to the Otsutsuki legacy rather than a literal scene from the book rises behind the protagonist as the dominant background symbol. Include a clearly visible hovering red symbolic ability panel indicating the talent-copying system, with no readable text or physical artifact claims as a clearly visible story-specific element.\n\nFIXED THUMBNAIL COMPOSITION:\nDense layered poster composition: foreground protagonist, middle-ground supporting characters, monumental story symbol in the background. Characters fill most of the frame. No wide establishing shot, no tiny or distant protagonist, no empty landscape, no large blank sky, and no minimalist composition. Keep every important face above the lower title zone. The lower 35 percent remains visually rich but slightly darker, lower-contrast and less detailed so a large two-line title can be overlaid without an empty text box. Strong separation between faces and background, bold silhouettes, dramatic rim lighting, radiant backlight, cinematic depth, particles, atmospheric energy, premium promotional-poster polish.\n\nCOLOR AND MOOD:\ndeep midnight cobalt and indigo shadows, bright crimson ability-glow, icy ivory moonlight, warm amber accents. dynamic cinematic rim lighting with restrained red chakra-like visual energy, dramatic heroic tension and strong visual contrast. Vivid colors, deep blacks, brilliant highlights, sharp facial detail, realistic premium Chinese drama promotional-poster aesthetic, sensational but coherent, highly clickable at thumbnail size.\n\nSTORY-SPECIFIC AVOIDANCE:\nDo not portray Naruto, Sasuke or Toneri as the protagonist; Do not claim an official canonical hairstyle, outfit or dojutsu for Izayoi; The red talent interface is symbolic art direction, not a confirmed physical relic; No fantasy cultivation swords, xianxia robes, or unrelated Chinese immortal imagery; No textual glyphs or labels inside the generated art.\n\nSTRICT OUTPUT:\nOne coherent scene, not a collage or split panel. No text, no Chinese characters, no English letters, no numbers, no logo, no watermark, no signature, no frame, and no UI.",
+  "template_version": "viral-v1",
+  "research": {
+    "mode": "web_evidence",
+    "sources": [
+      {
+        "id": "S1",
+        "title": "《火影：天赋词条，开局大筒木血统》作品資訊及內容簡介",
+        "url": "https://ixdzs8.com/read/599092/",
+        "publisher": "爱下电子书",
+        "retrieved_on": "2026-11-30"
+      }
+    ]
+  },
+  "attribution": {
+    "analysis_method": "source-grounded editorial analysis; not a completed Gemini second pass",
+    "review_status": "source_summary_crosschecked",
+    "image_status": "pending"
+  },
+  "_audio_cache": {
+    "schema_version": 1,
+    "catalog_url": "https://www.69shuba.com/book/88746/",
+    "book_title": "火影：天赋词条，开局大筒木血统",
+    "template_version": "viral-v1",
+    "saved_at": "2026-11-30T06:20:00+00:00"
+  }
+}
