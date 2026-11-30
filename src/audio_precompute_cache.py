@@ -56,11 +56,15 @@ def stage_cache_path(catalog_url, stage):
 def load_stage_result(catalog_url, book_title, stage, *, token=None, repo=None, template_version=None):
     token, repo = _client(token, repo)
     if not token or not repo:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            raise RuntimeError("GitHub 快取憑證不足；已停止以避免重複呼叫 Gemini")
         return None
+    # 404 is a cache miss; network and permission failures must not be
+    # interpreted as misses that cause another paid Gemini request.
     try:
         record, _ = _get(stage_cache_path(catalog_url, stage), token, repo)
-    except (requests.RequestException, ValueError, KeyError):
-        return None
+    except (requests.RequestException, ValueError, KeyError) as error:
+        raise RuntimeError("無法確認 GitHub 封面階段快取；已停止 Gemini") from error
     if not isinstance(record, dict):
         return None
     meta = record.get("_audio_stage") or {}
@@ -111,11 +115,13 @@ def save_stage_result(catalog_url, book_title, stage, data, *, token=None, repo=
 def load_cover_information(catalog_url, book_title="", *, token=None, repo=None, template_version=None):
     token, repo = _client(token, repo)
     if not token or not repo:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            raise RuntimeError("GitHub 快取憑證不足；已停止以避免重複呼叫 Gemini")
         return None
     try:
         record, _ = _get(cache_path(catalog_url), token, repo)
-    except (requests.RequestException, ValueError, KeyError):
-        return None
+    except (requests.RequestException, ValueError, KeyError) as error:
+        raise RuntimeError("無法確認 GitHub 封面 Prompt 快取；已停止 Gemini") from error
     if not isinstance(record, dict) or not record.get("prompt") or not isinstance(record.get("analysis"), dict):
         return None
     meta = record.get("_audio_cache")
