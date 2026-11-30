@@ -10,8 +10,11 @@ class Shuba69Source(SourceAdapter):
     user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     hosts = ("www.69shuba.com", "69shuba.com")
     encoding = "gb18030"
-    min_interval = 0.5
-    worker_start_jitter = (2, 5)
+    # Whole-book verification hit HTTP 429 after about 30 rapid requests.
+    # Keep one worker and use a source-wide conservative pace, not 17 runners.
+    max_parallel = 1
+    min_interval = 3.5
+    worker_start_jitter = (0.5, 1.5)
 
     def load_chapter(self, url, fetch):
         """Read older saved www chapter URLs from the canonical bare host.
