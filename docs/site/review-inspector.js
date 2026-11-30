@@ -189,6 +189,8 @@
   state.prompt=String(info.prompt||info.brief?.prompt||"");
   text($("review-cover-prompt"),state.prompt||"尚無 Prompt");
   text($("review-cover-analysis"),JSON.stringify(info.brief||info,null,2));
+  $("review-cover-analysis").classList.remove("is-unavailable");
+  $("review-cover-prompt").classList.remove("is-unavailable");
   if(coverUrl)URL.revokeObjectURL(coverUrl);
   coverUrl=URL.createObjectURL(new Blob([imageBytes],{type:"image/jpeg"}));
   $("review-cover-preview").src=coverUrl;$("review-cover-preview").hidden=false;
@@ -251,6 +253,8 @@
      analysis:data.analysis,visual_brief:data.visual_brief||{}
    },null,2));
    text($("review-cover-prompt"),state.prompt);
+   $("review-cover-analysis").classList.remove("is-unavailable");
+   $("review-cover-prompt").classList.remove("is-unavailable");
    $("review-copy-prompt").disabled=!state.prompt.trim();
    text($("review-cover-status"),"已載入本書已儲存的小說分析與 HF Prompt；封面圖片尚需獨立驗證 Manifest。");
   }catch(_error){ /* Cloud review ZIP can still be loaded normally. */ }
@@ -311,6 +315,8 @@
      text($("review-cover-prompt"),state.prompt);
      $("review-copy-prompt").disabled=!state.prompt.trim();
      text($("review-cover-analysis"),JSON.stringify(index.brief||{},null,2));
+     $("review-cover-analysis").classList.remove("is-unavailable");
+     $("review-cover-prompt").classList.remove("is-unavailable");
      coverEvidence={task_id:selected,cover_sha256:index.cover_sha256,prompt_sha256:index.prompt_sha256};
      text($("review-cover-status"),"GitHub 封面縮圖已驗證 SHA-256；原圖僅在 Artifact，正式核准由後端核驗原圖 Manifest。");
     }
@@ -332,13 +338,15 @@
   const stage=task.stages?.cover||{};
   const failed=stage.status==="failed";
   const running=["running","dispatching"].includes(stage.status);
+  const failureDetail=String(stage.failure_detail||stage.reason||"GitHub 封面工作失敗").replace(/[。！？.!?]+$/u,"");
   const message=failed?
    "封面資訊產生失敗（Run #"+(task.cover_run_id||"—")+"）："+
-   (stage.failure_detail||stage.reason||"GitHub 封面工作失敗")+
-   "。目前沒有產生可審核的小說介紹、視覺分析與 HF Prompt。":
+   failureDetail+"。目前沒有產生可審核的小說介紹、視覺分析與 HF Prompt。":
    running?"封面工作正在執行（Run #"+(task.cover_run_id||"—")+"），尚無已完成的結果。":
    "封面資訊尚未完成製作，因此目前沒有可審核的小說介紹或視覺分析。";
   text($("review-cover-analysis"),message);
+  $("review-cover-analysis").classList.add("is-unavailable");
+  $("review-cover-prompt").classList.add("is-unavailable");
   text($("review-cover-prompt"),failed?
    "HF Prompt 產生失敗：尚無可使用的生圖指令。":
    running?"HF Prompt 製作中，尚無可使用的生圖指令。":
@@ -397,7 +405,7 @@
    else{
     const coverFailed=kind==="cover"&&t.stages?.cover?.status==="failed";
     text($("review-auto-status"),coverFailed?
-     "封面 Run #"+t.cover_run_id+" 失敗："+(t.stages.cover.failure_detail||t.stages.cover.reason||"請檢查 GitHub Job 日誌")+"。TXT "+(t.stages?.scrape?.status==="completed"?"已完成，可從文字審核頁查看":"尚未完成")+"；目前沒有可驗證的封面 Manifest 或 Prompt。":
+     "封面 Run #"+t.cover_run_id+" 失敗："+String(t.stages.cover.failure_detail||t.stages.cover.reason||"請檢查 GitHub Job 日誌").replace(/[。！？.!?]+$/u,"")+"。TXT "+(t.stages?.scrape?.status==="completed"?"已完成，可從文字審核頁查看":"尚未完成")+"；目前沒有可驗證的封面 Manifest 或 Prompt。":
      kind==="cover"?"封面尚未成功完成；不會要求不存在的封面審核檔案。":
       "本書 TXT 尚未成功完成；不會要求不存在的 TXT 審核檔案。");
     $("review-auto-load").disabled=false;

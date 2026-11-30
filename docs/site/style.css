@@ -169,3 +169,6 @@
 .review-edit-panel label{display:block;font-size:13px}
 .review-edit-panel textarea{width:100%;min-height:72px;margin-top:6px}
 .review-edit-panel .review-actions{justify-content:flex-end}
+
+/* Failed/pending cover stages have no content: do not render a giant blank report panel. */
+.gui-cover-info pre.is-unavailable{min-height:0;max-height:none;padding:13px 15px;line-height:1.7;border-radius:10px;}

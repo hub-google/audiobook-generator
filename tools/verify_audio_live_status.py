@@ -88,6 +88,8 @@ def inspect_site(browser):
         assert page.locator("#review-copy-prompt").is_disabled(), "Empty prompt must not be copyable"
         assert page.locator("#review-load-status").is_hidden(), "TXT loading notice must not appear inside cover-only review"
         assert "尚未載入" not in analysis and "尚未載入" not in prompt, "Misleading blank state"
+        assert page.locator("#review-cover-analysis").evaluate(
+            "(el) => el.getBoundingClientRect().height") < 200, "Unsuccessful cover must not display an oversized blank result panel"
         page.locator("#gui-cover-prompt-tab").click()
         assert page.locator("#review-cover-prompt").is_visible(), "HF Prompt tab did not open"
         page.locator("#gui-cover-analysis-tab").click()
