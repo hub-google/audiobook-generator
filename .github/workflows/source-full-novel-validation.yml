@@ -9,6 +9,9 @@ on:
       - ".github/workflows/source-full-novel-validation.yml"
       - "src/artifact_validation.py"
       - "src/sources/**"
+      - "src/catalog_parser.py"
+      - "src/crawler.py"
+      - "src/sources/http_client.py"
 permissions:
   contents: read
   actions: write
@@ -68,7 +71,7 @@ jobs:
       matrix:
         # Push after a targeted scraper/validator repair only reruns the affected
         # 69shuba book. Manual dispatch runs all nine for full acceptance.
-        source: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["hjwzw","shuba69","czbooks","twkan","sixk","xszj","metanovel","moon17","book8"]' || '["shuba69"]') }}
+        source: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["hjwzw","shuba69","czbooks","twkan","sixk","xszj","metanovel","moon17","book8"]' || '["shuba69","twkan"]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
