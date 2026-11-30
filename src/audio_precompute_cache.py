@@ -13,7 +13,10 @@ from datetime import datetime, timezone
 
 import requests
 
-from .book_profiles import normalize_catalog_url
+try:
+    from .book_profiles import normalize_catalog_url
+except ImportError:
+    from book_profiles import normalize_catalog_url
 
 CACHE_SCHEMA = 1
 CACHE_BRANCH = "automation-state"
