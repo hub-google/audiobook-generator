@@ -200,40 +200,17 @@
  };
  window.audioRequestLogs=window.audioRequestArtifact;
  async function appendAssetActions(row,container){
-  if(row.op==="export_artifacts"&&row.status==="completed"){
-   const link=document.createElement("a");
-   link.href="https://github.com/"+REPO+"/actions/workflows/audio-export-artifacts.yml";
-   link.target="_blank";link.rel="noopener noreferrer";
-   link.textContent="GitHub Artifact 已完成打包；於 Actions 下載（不儲存在 Supabase）";
-   container.append(link);awaitingExports.delete(row.request_id);return;
-  }
-  if(!["fetch_artifact","fetch_logs"].includes(row.op)||row.status!=="completed")return;
+  if(row.status!=="completed")return;
   const link=document.createElement("a");
-  link.href="https://github.com/"+REPO+"/actions";
-  link.target="_blank";link.rel="noopener noreferrer";
-  link.textContent="原始檔案僅在 GitHub Actions，未複製到 SU";
-  container.append(link);
-  return;
-  try{
-   const assets=await window.audioAssetsFor(row.request_id);
-   const groups=groupAssetParts(assets);
-   if(!groups.length){
-    if(row.op==="export_artifacts")awaitingExports.add(row.request_id);
-    const p=document.createElement("small");p.textContent="檔案尚未同步完成；請稍後點選「更新操作狀態」。";
-    container.append(p);return;
-   }
+  if(row.op==="export_artifacts"){
+   link.href="https://github.com/"+REPO+"/actions/workflows/audio-export-artifacts.yml";
+   link.textContent="已打包為 GitHub Artifact；在 GitHub 下載（不轉存 SU）";
    awaitingExports.delete(row.request_id);
-   for(const group of groups){
-    if(!container.isConnected)break;
-    const btn=document.createElement("button");btn.type="button";btn.className="secondary";
-    btn.textContent="在 AUDIO 下載完整 "+group.name+"（"+(group.bytes/1024/1024).toFixed(1)+"MB，"+group.parts.length+"片）";
-    btn.addEventListener("click",()=>window.audioSaveAssetGroup(group).catch(e=>notice(e.message,"error")));
-    container.append(btn);
-   }
-  }catch(e){
-   if(row.op==="export_artifacts")awaitingExports.add(row.request_id);
-   const p=document.createElement("small");p.textContent="檔案尚未完整："+e.message;container.append(p);
-  }
+  }else if(row.op==="fetch_artifact"||row.op==="fetch_logs"){
+   link.href="https://github.com/"+REPO+"/actions";
+   link.textContent="原始 Artifact／日誌保留在 GitHub，不會複製到 SU";
+  }else return;
+  link.target="_blank";link.rel="noopener noreferrer";container.append(link);
  }
   function renderOperations(rows){
   ensurePanel();
