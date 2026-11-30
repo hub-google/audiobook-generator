@@ -447,6 +447,7 @@ class Dispatcher:
                 # Keep the completed TXT artifact and let the normal dispatcher
                 # create a new, verified cover-only preflight from the latest profile.
                 if (scrape.get("status") == "completed"
+                        and task.get("catalog_url")
                         and task.get("status") != "canceling"):
                     profiles, _ = self.profile_store.load()
                     _, latest_profile = get_book_profile(
