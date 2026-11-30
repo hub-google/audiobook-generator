@@ -179,3 +179,58 @@ def test_quota_exhaustion_cannot_create_a_fake_prompt_file(tmp_path, monkeypatch
     with pytest.raises(ValueError, match="尚未產出"):
         preflight._persist_generated_prompt(config, tmp_path, {"prompt": "", "analysis": {}}, reviewed=False)
     assert not list(tmp_path.glob("cover_prompt*.txt"))
+
+
+def test_cache_network_failure_never_looks_like_a_miss(monkeypatch):
+    import pytest
+    import requests
+    from src.audio_precompute_cache import load_stage_result
+    def unavailable(*args, **kwargs):
+        raise requests.Timeout("GitHub cache temporarily unavailable")
+    monkeypatch.setattr("src.audio_precompute_cache.requests.get", unavailable)
+    with pytest.raises(RuntimeError, match="已停止 Gemini"):
+        load_cover_information(URL, TITLE, token="test", repo="test/repo")
+    with pytest.raises(RuntimeError, match="已停止 Gemini"):
+        load_stage_result(URL, TITLE, "draft", token="test", repo="test/repo")
+
+
+def test_batch_generator_is_blocked_when_cache_unavailable(monkeypatch):
+    import tools.audio_batch_cover_info as batch
+    import requests
+    def unavailable(*args, **kwargs):
+        raise requests.Timeout("cache unavailable")
+    monkeypatch.setenv("GITHUB_TOKEN", "test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "test/repo")
+    monkeypatch.setattr("src.audio_precompute_cache.requests.get", unavailable)
+    monkeypatch.setattr(batch, "load_cover_information", load_cover_information)
+    tasks = [{"task_id": "book-20261130-11111111", "catalog_url": URL, "book_title": TITLE}]
+    result = run_batch(tasks, generator=lambda *args: (_ for _ in ()).throw(AssertionError("Gemini must never run")))
+    assert result[0]["status"] == "failed"
+    assert result[0]["error"] == "RuntimeError"
+
+
+def test_cover_information_reuses_persisted_draft_with_zero_gemini_calls(tmp_path, monkeypatch):
+    import src.cover_preflight as preflight
+    config = {"catalog_url": URL, "book_title": TITLE}
+    cover_dir = tmp_path / "Cover"
+    cover_dir.mkdir()
+    (cover_dir / "book_introduction.json").write_text(
+        json.dumps({"manual_cover": False, "introduction": "original introduction"}), encoding="utf-8")
+    saved = {"prompt": "previously generated original prompt",
+             "analysis": {"world": "fictional"}, "visual_brief": {"genre": "fantasy"}}
+    monkeypatch.setattr(preflight, "_stage_paths", lambda c: (tmp_path, cover_dir))
+    monkeypatch.setattr(preflight, "load_stage_result", lambda *a, **k: saved)
+    monkeypatch.setattr(preflight, "generate_gemini_cover_information",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("Gemini must not rerun")))
+    preflight._run_cover_information_stage(config)
+    assert (cover_dir / "cover_prompt_draft.txt").read_text(encoding="utf-8") == saved["prompt"]
+
+
+def test_github_actions_missing_credentials_do_not_regenerate(monkeypatch):
+    import pytest
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    with pytest.raises(RuntimeError, match="快取憑證不足"):
+        load_cover_information(URL, TITLE)
