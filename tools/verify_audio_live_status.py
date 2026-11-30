@@ -89,21 +89,26 @@ def inspect_site(browser):
               return v.includes('已產出：Gemini 小說介紹') ||
                      v.includes('封面分析') || v.includes('尚未') || v.includes('失敗');
             }""", timeout=25000)
-        # The persisted Gemini introduction must be readable in paragraphs,
-        # never show literal backslash-n escapes as it did on the live website.
+        # For this known novel, the final original-chapter-reviewed HF prompt
+        # must now be available in the deployed website without a Gemini run.
         page.wait_for_function("""() => {
-          const text=document.querySelector('#review-cover-analysis')?.textContent||'';
-          return text.includes('已產出：Gemini 小說介紹（第一階段）') &&
-                 text.includes('資料保存時間：') && text.includes('故事簡介：');
-        }""", timeout=30000)
+          const prompt=document.querySelector('#review-cover-prompt')?.textContent||'';
+          const analysis=document.querySelector('#review-cover-analysis')?.textContent||'';
+          return prompt.startsWith('Create a high-impact viral Chinese web-novel') &&
+                 prompt.includes('GENRE AND STORY:') &&
+                 prompt.includes('MAIN CHARACTER:') &&
+                 prompt.includes('STORY ICON:') &&
+                 prompt.includes('STRICT OUTPUT:') &&
+                 analysis.includes('原文章節核對');
+        }""", timeout=45000)
         analysis = page.locator("#review-cover-analysis").inner_text()
-        assert r"\n" not in analysis, "Saved introduction shows literal backslash-n"
-        assert "\n\n作者：" in analysis, "Author must start a new paragraph"
-        assert "\n\n故事簡介：" in analysis, "Synopsis must start a new paragraph"
-        assert "\n\n主角：" in analysis, "Protagonist must start a new paragraph"
-        assert "\n\n世界觀：" in analysis, "World setting must start a new paragraph"
         prompt = page.locator("#review-cover-prompt").inner_text()
+        assert "大筒木十六夜" in analysis, "Wrong novel identity in source-verified analysis"
+        assert len(prompt) > 3000, "Incomplete official viral-v1 HF prompt"
+        assert r"\\n" not in analysis, "Literal backslash-n in source-verified analysis"
+        assert not errors, ("Browser JavaScript errors", errors)
         page.locator("#gui-cover-prompt-tab").click()
+        page.screenshot(path=str(OUTPUT / "audio-live-hf-prompt-ready.png"), full_page=True)
         assert page.locator("#review-cover-prompt").is_visible(), "Prompt tab did not open"
         page.locator("#gui-cover-analysis-tab").click()
         assert page.locator("#review-cover-analysis").is_visible(), "Cover analysis tab did not open"
