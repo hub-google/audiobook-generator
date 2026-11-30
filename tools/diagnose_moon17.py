@@ -73,8 +73,9 @@ def diagnose(url):
                              < (raw_metrics if flagged else reverse_metrics)["leading_punctuation"]
                          )})
         # Invoke the actual parser for identical navigation and integrity checks.
-        _, _, _, target = source._page(raw, url_now)
+        _, rendered_body, _, target = source._page(raw, url_now)
         result = {"page":len(reports)+1, "paragraphs":len(rows),
+                  "post_render":metrics(rendered_body),
                   "flagged":sum(x["flagged"] for x in rows),
                   "flagged_bad_start":sum(x["reversed" if x["flagged"] else "raw"]["leading_punctuation"] for x in rows),
                   "alternate_bad_start":sum(x["raw" if x["flagged"] else "reversed"]["leading_punctuation"] for x in rows),
@@ -98,7 +99,14 @@ def main():
             results[str(number)] = {"status":"PASS","pages":result}
         except Exception as error:
             results[str(number)] = {"status":"FAIL", "error":str(error)[:200]}
-        print(json.dumps({number:results[str(number)]},ensure_ascii=False),flush=True)
+        value = results[str(number)]
+        summary = {"chapter":number,"status":value["status"],"error":value.get("error"),
+                   "pages":[{"page":p["page"],"original_bad":p["flagged_bad_start"],
+                             "alternative_bad":p["alternate_bad_start"],
+                             "post_fix_bad":p["post_render"]["leading_punctuation"],
+                             "line_count":p["post_render"]["lines"]}
+                            for p in value.get("pages",[])]}
+        print(json.dumps(summary,ensure_ascii=False),flush=True)
     with open("moon17-diagnostic.json","w",encoding="utf-8") as output:
         json.dump(results,output,ensure_ascii=False,indent=2)
 
