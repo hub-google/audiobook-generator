@@ -1,7 +1,7 @@
 """AUDIO cannot claim TXT/cover is running when GitHub ended a day ago."""
 from datetime import datetime, timedelta, timezone
 
-from src.queue_dispatcher import finished_preflight_is_stale
+from src.queue_dispatcher import finished_preflight_is_stale, preflight_failure_reason
 
 NOW = datetime(2026, 11, 27, 8, 0, tzinfo=timezone.utc)
 
@@ -36,3 +36,32 @@ def test_successful_preflight_remains_successful():
 
 def test_refuse_staleness_without_known_run():
     assert not finished_preflight_is_stale(run("completed", "failure", 50), None, now=NOW)
+
+def test_stale_preflight_displays_real_run_diagnostics():
+    task = {"stages": {
+        "scrape": {"run_id": 100, "failure_detail": "來源網站 HTTP 403"},
+        "cover": {"run_id": 101, "failure_detail": "Gemini HTTP 503 / 來源不足"},
+    }}
+    scrape = {"id": 100, "status": "completed", "conclusion": "failure"}
+    cover = {"id": 101, "status": "completed", "conclusion": "failure"}
+    message = preflight_failure_reason(task, scrape, cover)
+    assert "HTTP 403" in message
+    assert "HTTP 503" in message
+    assert "Run 100" in message and "Run 101" in message
+    assert "preflight_stale_24h" not in message
+
+
+def test_failure_diagnostics_not_reused_for_next_run():
+    task = {"stages": {"scrape": {"run_id": 100, "failure_detail": "old error"}}}
+    scrape = {"id": 200, "status": "completed", "conclusion": "failure"}
+    cover = {"id": 201, "status": "completed", "conclusion": "success"}
+    message = preflight_failure_reason(task, scrape, cover)
+    assert "old error" not in message
+    assert "Run 200" in message
+    assert "Run 201" not in message
+
+
+def test_successful_preflight_has_no_error_diagnosis():
+    scrape = {"id": 100, "status": "completed", "conclusion": "success"}
+    cover = {"id": 101, "status": "completed", "conclusion": "success"}
+    assert preflight_failure_reason({}, scrape, cover) is None
