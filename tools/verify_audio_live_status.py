@@ -97,7 +97,7 @@ def inspect_site(browser):
                  text.includes('資料保存時間：') && text.includes('故事簡介：');
         }""", timeout=30000)
         analysis = page.locator("#review-cover-analysis").inner_text()
-        assert r"\\n" not in analysis, "Saved introduction shows literal backslash-n"
+        assert r"\n" not in analysis, "Saved introduction shows literal backslash-n"
         assert "\n\n作者：" in analysis, "Author must start a new paragraph"
         assert "\n\n故事簡介：" in analysis, "Synopsis must start a new paragraph"
         assert "\n\n主角：" in analysis, "Protagonist must start a new paragraph"
