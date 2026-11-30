@@ -179,8 +179,14 @@ jobs:
           TASK_ID: ${{ inputs.queue_task_id }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          COVER_DIR=$(find Workspace -type f -name cover-preflight-manifest.json -printf '%h\\n' -quit)
-          test -n "$COVER_DIR"
+          # Use the actual parent directory. A literal "\n" in the old
+          # find -printf format became a fake "Cover\n" path on Linux.
+          COVER_MANIFEST="$(find Workspace -type f -name cover-preflight-manifest.json -print -quit)"
+          test -n "$COVER_MANIFEST"
+          test -s "$COVER_MANIFEST"
+          COVER_DIR="$(dirname "$COVER_MANIFEST")"
+          test -s "$COVER_DIR/master_cover.jpg"
+          test -s "$COVER_DIR/master_cover_prompt.json"
           python -m tools.publish_audio_review_cache --kind cover \
             --task-id "$TASK_ID" --run-id "$RUN_ID" \
             --cover-dir "$COVER_DIR"
