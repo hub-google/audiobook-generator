@@ -229,6 +229,37 @@
   return {task_id:taskId,raw_fingerprint:report.raw_fingerprint};
  };
  let reviewLoadGeneration=0;
+ // Present persisted book analysis without starting an AI run or fetching a ZIP.
+ async function loadSavedCoverInfo(selected,sourceUrl,expectedTitle){
+  if(!sourceUrl)return;
+  try{
+   const canonical=new URL(sourceUrl);canonical.hash="";
+   canonical.protocol=canonical.protocol.toLowerCase();
+   canonical.hostname=canonical.hostname.toLowerCase();
+   const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",
+     new TextEncoder().encode(canonical.href)));
+   const key=[...hash].map(v=>v.toString(16).padStart(2,"0")).join("").slice(0,16);
+   const link="https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+      "/cover-information/"+key+".json?_="+Date.now();
+   const response=await fetch(link,{cache:"no-store"});
+   if(!response.ok)return;
+   const data=await response.json(),meta=data?._audio_cache;
+   if(!data?.prompt||!data?.analysis||(meta?.book_title&&meta.book_title!==expectedTitle))return;
+   if(meta?.catalog_url){
+    const original=new URL(meta.catalog_url);original.hash="";
+    if(original.href!==canonical.href)return;
+   }
+   if(taskId!==selected||!$("review-dialog").open||coverEvidence)return;
+   state.prompt=String(data.prompt);
+   text($("review-cover-analysis"),JSON.stringify({
+     research:data.research||{},story_facts:data.story_facts||[],
+     analysis:data.analysis,visual_brief:data.visual_brief||{}
+   },null,2));
+   text($("review-cover-prompt"),state.prompt);
+   text($("review-cover-status"),"已直接讀取本書已儲存的小說分析與 HF Prompt；封面圖片仍依 Manifest 核驗。");
+  }catch(_error){ /* Cloud review ZIP can still be loaded normally. */ }
+ }
+
  async function loadCloudReview(){
   const selected=taskId, generation=++reviewLoadGeneration;
   const valid=()=>taskId===selected&&generation===reviewLoadGeneration&&$("review-dialog").open;
@@ -310,6 +341,7 @@
   $("review-cover-preview").hidden=true;
   text($("review-cover-analysis"),"尚未載入");text($("review-cover-prompt"),"尚未載入");
   text($("review-cover-status"),"尚未核對封面 Manifest");
+   void loadSavedCoverInfo(id,t.catalog_url,t.book_title||"");
   $("review-scrape-link").href="https://github.com/"+REPO+"/actions/runs/"+t.scrape_run_id;
   $("review-cover-link").href="https://github.com/"+REPO+"/actions/runs/"+t.cover_run_id;
   renderCandidates();renderText();
