@@ -250,7 +250,7 @@
           "reason": "failure",
           "completed_at": null,
           "dispatched_at": "2026-11-25T15:37:58.194389+00:00",
-          "failure_detail": "69書吧第40章 HTTP 403（抓取遭來源站拒絕，至少5個工作機失敗）"
+          "failure_detail": "69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗"
         },
         "cover": {
           "status": "failed",
@@ -289,7 +289,7 @@
       "retry_requested_at": null,
       "run_history": [],
       "retry_at": null,
-      "reason": "前置處理失敗：TXT（Run 45647365418）：69書吧第40章 HTTP 403（抓取遭來源站拒絕，至少5個工作機失敗）；封面（Run 45647370457）：Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）",
+      "reason": "前置處理失敗：TXT（Run 45647365418）：69書吧第40章 HTTP 403（來源拒絕）；第71章正文僅21字（未通過完整性驗證）。第3次 Run 仍失敗；封面（Run 45647370457）：Gemini HTTP 503（服務負載過高）及來源資料不足（拒絕產生 Prompt）",
       "hf_progress": {
         "completed": 0,
         "total": 0
