@@ -236,14 +236,8 @@
    const canonical=new URL(sourceUrl);canonical.hash="";
    canonical.protocol=canonical.protocol.toLowerCase();
    canonical.hostname=canonical.hostname.toLowerCase();
-   const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",
-     new TextEncoder().encode(canonical.href)));
-   const key=[...hash].map(v=>v.toString(16).padStart(2,"0")).join("").slice(0,16);
-   const link="https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
-      "/cover-information/"+key+".json?_="+Date.now();
-   const response=await fetch(link,{cache:"no-store"});
-   if(!response.ok)return;
-   const data=await response.json(),meta=data?._audio_cache;
+   if(typeof window.audioReadSavedCoverInfo!=="function")return;
+   const data=await window.audioReadSavedCoverInfo(sourceUrl),meta=data?._audio_cache;
    if(!data?.prompt||!data?.analysis||(meta?.book_title&&meta.book_title!==expectedTitle))return;
    if(meta?.catalog_url){
     const original=new URL(meta.catalog_url);original.hash="";
