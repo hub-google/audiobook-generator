@@ -255,65 +255,63 @@
  }
 
  async function loadCloudReview(){
-  const selected=taskId, generation=++reviewLoadGeneration;
+  const selected=taskId,generation=++reviewLoadGeneration;
   const valid=()=>taskId===selected&&generation===reviewLoadGeneration&&$("review-dialog").open;
   const task=[...queueTasks(),...(queue?.completed||[])].find(t=>t.task_id===selected);
   if(!task)throw Error("找不到待審核小說");
   const requestedKinds=mode==="cover"?["cover"]:mode==="text"?["scrape"]:["scrape","cover"];
-  const kinds=requestedKinds.filter(k=>(
-   task.stages?.[k]?.status==="completed"&&
-   Boolean(k==="cover"?task.cover_run_id:task.scrape_run_id)));
-  const missingKinds=requestedKinds.filter(k=>!kinds.includes(k));
-  // Inspect available TXT even if the cover is still running (and vice versa).
-  // Approval remains blocked by the independent TXT + cover evidence checks.
-  const button=$("review-auto-load");button.disabled=true;
-  const indicator=$("review-auto-status");
+  const kinds=requestedKinds.filter(k=>task.stages?.[k]?.status==="completed"&&
+   Boolean(k==="cover"?task.cover_run_id:task.scrape_run_id));
+  const missing=requestedKinds.filter(k=>!kinds.includes(k));
+  const indicator=$("review-auto-status"),button=$("review-auto-load");
+  button.disabled=true;
   try{
-   // Reload the latest per-book Profile; do not overwrite unsaved user edits.
-   const beforePatterns=$("review-patterns").value;
+   const previous=$("review-patterns").value;
    if(typeof window.audioReadBookCleaner==="function"){
     try{
-     const saved=await window.audioReadBookCleaner(task);
-     if(valid()&&$("review-patterns").value===beforePatterns)setPatterns(saved);
-    }catch(_error){/* Keep the per-task snapshot while Profile is temporarily unavailable. */}
+     const cleaner=await window.audioReadBookCleaner(task);
+     if(valid()&&$("review-patterns").value===previous)setPatterns(cleaner);
+    }catch(_error){/* Use the review settings already saved in the task. */}
    }
    if(!valid())return;
-   if(!kinds.length)throw Error("本書 TXT／封面尚未成功完成；失敗階段沒有審核資料，請先處理雲端工作錯誤");
-   text(indicator,"正在由雲端讀取本書已完成的 TXT／封面審核資料…");
-   const sources=await Promise.all(kinds.map(async k=>{
-    const runId=k==="cover"?task.cover_run_id:task.scrape_run_id;
-    let assets=null;
-    try{
-     if(typeof window.audioCachedReview==="function")
-      assets=await window.audioCachedReview(selected,runId,k,valid);
-    }catch(_error){ /* Cache lookup failures use the original verified transfer. */ }
-    if(assets?.length)return {assets,origin:"cache"};
-    const requestId=await window.audioRequestArtifact(selected,runId,k);
-    if(!requestId)throw Error("雲端檔案請求未成功排入");
-    return {requestId,origin:"fetch"};
+   if(!kinds.length)throw Error("TXT／封面尚未成功完成，GitHub Artifact 尚不存在");
+   text(indicator,"正在直接讀取 GitHub 審核索引，不下載或複製原始 Artifact 到 Supabase…");
+   const results=await Promise.allSettled(kinds.map(async kind=>{
+    const runId=Number(kind==="cover"?task.cover_run_id:task.scrape_run_id);
+    const index=await window.audioGitHubReview(selected,runId,kind);
+    if(!index)throw Error((kind==="scrape"?"TXT":"封面")+" 的 GitHub 預覽尚未建立；原始檔案仍在 GitHub Actions Run #"+runId);
+    if(!valid())return;
+    if(kind==="scrape"){
+     // All candidate metadata and the original raw fingerprint are preserved.
+     // Only three bounded chapters are copied for interactive Raw/Clean sampling.
+     await loadReport(new File([JSON.stringify(index)],"ad-candidates-github-preview.json",
+         {type:"application/json"}));
+     text($("review-load-status"),"已讀取 GitHub 原始審核報告索引與完整候選清單；Raw/Clean 僅抽查 "+
+       Object.keys(index.chapter_texts||{}).length+" 章；其他全文保留原始 Artifact。");
+    }else{
+     if(!/^[a-f0-9]{64}$/.test(index.cover_sha256||"")||
+        !/^[a-f0-9]{64}$/.test(index.prompt_sha256||""))throw Error("封面 Manifest 缺少 SHA-256");
+     const thumbnail=await window.audioGitHubCoverThumbnail(selected,index.thumbnail_sha256);
+     if(!valid())return;
+     if(coverUrl)URL.revokeObjectURL(coverUrl);
+     coverUrl=URL.createObjectURL(thumbnail);
+     $("review-cover-preview").src=coverUrl;$("review-cover-preview").hidden=false;
+     state.prompt=String(index.prompt||"");
+     text($("review-cover-prompt"),state.prompt);
+     text($("review-cover-analysis"),JSON.stringify(index.brief||{},null,2));
+     coverEvidence={task_id:selected,cover_sha256:index.cover_sha256,prompt_sha256:index.prompt_sha256};
+     text($("review-cover-status"),"GitHub 封面縮圖已驗證 SHA-256；原圖僅在 Artifact，正式核准由後端核驗原圖 Manifest。");
+    }
    }));
-   text(indicator,sources.every(x=>x.origin==="cache")?
-    "已找到本書保存的審核資料，直接讀取，不需重跑 Actions。":"正在取得本書尚未保存的審核資料…");
-   const loadOne=async(source,kind)=>{
-    const assets=source.assets||await window.audioWaitForAsset(source.requestId,valid);
-    if(!valid())return;
-    const grouped=window.audioAssetGroups(assets);
-    if(grouped.length!==1)throw Error("審核檔案群組不完整或無法辨認");
-    const blob=await window.audioCombineAssetBlobs(assets);
-    if(!valid())return;
-    const file=new File([blob],grouped[0].name,{type:"application/zip"});
-    await loadReviewFiles([file]);
-    text(indicator,kind+" 已通過檔案格式驗證。");
-   };
-   const results=await Promise.allSettled(kinds.map((k,i)=>loadOne(sources[i],k==="scrape"?"TXT":"封面")));
    if(!valid())return;
-   const errors=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"未知錯誤");
+   const errors=results.filter(r=>r.status==="rejected").map(r=>r.reason?.message||"未知錯誤");
    if(errors.length)throw Error(errors.join("；"));
-   text(indicator,missingKinds.length
-    ?"已載入現有審核資料；"+missingKinds.map(k=>k==="scrape"?"TXT":"封面").join("、")+"尚未成功完成，修復後才可載入，目前不得啟動後製。"
-    :"已自動載入本書 TXT／封面審核資料；可檢查候選詞句與 Raw／Clean。");
+   text(indicator,missing.length?
+    "已直接讀取可用的 GitHub 審核資料；其餘階段尚未完成。":
+    "GitHub 審核索引讀取完成。沒有新增 Supabase Storage 檔案，也沒有重跑 Gemini／抓文。");
   }catch(error){
-   if(valid())text(indicator,"自動載入失敗："+error.message+"。可按「重新載入」，若 TXT 工作失敗請先返回佇列重新排程。");
+   if(valid())text(indicator,"GitHub 審核索引尚不可讀："+error.message+
+    "。可從小說進度查看原始 GitHub Actions Artifacts。");
   }finally{if(valid())button.disabled=false;}
  }
  const original=window.openReview;
