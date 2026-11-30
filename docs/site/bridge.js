@@ -452,6 +452,26 @@
    excluded_chapters:[],renumber_selected:true
   }))},"從完本排行新增 "+chosen.length+" 本小說");
  };
+ async function savedCatalogKey(url){
+  const u=new URL(url);u.hash="";u.protocol=u.protocol.toLowerCase();u.hostname=u.hostname.toLowerCase();
+  const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.href)));
+  return [...hash].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,16);
+ }
+ async function loadSavedCatalog(url){
+  try{
+   const key=await savedCatalogKey(url);
+   const response=await fetch("https://raw.githubusercontent.com/"+REPO+"/"+QUEUE_BRANCH+
+     "/web-catalogs/"+key+".json?_="+Date.now(),{cache:"no-store"});
+   if(!response.ok)return null;
+   const catalog=await response.json();
+   if(catalog?.cache_schema!==1||await savedCatalogKey(catalog.catalog_url)!==key||
+      !Number.isSafeInteger(catalog.total_chapters)||
+      catalog.chapter_titles?.length!==catalog.total_chapters||
+      catalog.chapter_parts?.length!==catalog.total_chapters||
+      !catalog.catalog_identity)return null;
+   return {...catalog,requested_url:url};
+  }catch(_error){return null;}
+ }
  function applyCatalog(data,url){
   if(data.requested_url!==url||$("catalog-url").value.trim()!==url)throw Error("目錄結果與目前請求網址不同，請重新解析");
   if(!Number.isSafeInteger(data.total_chapters)||data.total_chapters<1||
@@ -482,7 +502,10 @@
   const task=queueTasks().find(t=>t.task_id===editorTaskId);
   if(!task||!$("edit-dialog").open)throw Error("請先選擇要編輯的小說");
   if(editorParsedCatalog){openEditorChapterPicker();return;}
-  const url=task.catalog_url,id=crypto.randomUUID().slice(0,8);
+  const url=task.catalog_url;
+  const cached=await loadSavedCatalog(url);
+  if(cached){setEditorCatalog(cached,url);openEditorChapterPicker();return;}
+  const id=crypto.randomUUID().slice(0,8);
   if(!await send("preview",{catalog_url:url,request_id:id},
       "載入編輯目錄 "+id))return;
   const button=$("edit-load-catalog");
@@ -507,8 +530,17 @@
    throw Error("尚未取得目錄結果，請查看本頁雲端操作狀態");
   }finally{button.disabled=false;}
  };
- window.parseCatalog=async function(){
+ window.parseCatalog=async function(options){
   const url=$("catalog-url").value.trim();getSource(url);
+  // Read saved chapters by default. Explicit refresh requests a real source crawl.
+  if(options!==true){
+   const cached=await loadSavedCatalog(url);
+   if(cached){
+    applyCatalog(cached,url);
+    text($("parse-status"),"已讀取持久化目錄，共 "+cached.total_chapters+" 章；沒有重爬。");
+    return;
+   }
+  }
   const id=crypto.randomUUID().slice(0,8);
   if(!await send("preview",{catalog_url:url,request_id:id},
    "解析完整章節目錄 "+id))return;
