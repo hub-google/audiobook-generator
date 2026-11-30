@@ -188,7 +188,7 @@
   const info=JSON.parse(new TextDecoder().decode(promptBytes));
   state.prompt=String(info.prompt||info.brief?.prompt||"");
   text($("review-cover-prompt"),state.prompt||"尚無 Prompt");
-  text($("review-cover-analysis"),JSON.stringify(info.brief||info,null,2));
+  text($("review-cover-analysis"),formatCoverAnalysis(info.brief||info));
   $("review-cover-analysis").classList.remove("is-unavailable");
   $("review-cover-prompt").classList.remove("is-unavailable");
   if(coverUrl)URL.revokeObjectURL(coverUrl);
@@ -241,6 +241,23 @@
    .trim();
  }
 
+ // Display the existing metadata_gen.py schema, not its research/debug payload.
+ function formatCoverAnalysis(data,originalIntroduction=""){
+  const blocks=[];
+  const intro=formatBookIntroduction(originalIntroduction||data.introduction||data.synopsis||"");
+  if(intro)blocks.push("小說介紹\n"+intro);
+  const analysis=data.analysis||{};
+  const fields=["故事類型與時代","世界觀","主角外觀與身分","代表性場景","法寶武器或關鍵物件","色彩氣氛與構圖","應避免畫錯的內容"];
+  const lines=fields.filter(key=>typeof analysis[key]==="string"&&analysis[key].trim())
+   .map(key=>key+"：\n"+formatBookIntroduction(analysis[key]));
+  if(lines.length){
+   const label=data.analysis_method==="editorial_verified_from_saved_scrape_chapters"?
+    "原文章節核對／視覺分析（非 Gemini 生成）":"視覺分析";
+   blocks.push(label+"\n\n"+lines.join("\n\n"));
+  }
+  return blocks.join("\n\n")||"小說介紹／視覺分析尚未產出。";
+ }
+
  // Present persisted book analysis without starting an AI run or fetching a ZIP.
  async function loadSavedCoverInfo(selected,sourceUrl,expectedTitle){
   if(!sourceUrl)return;
@@ -248,9 +265,11 @@
    const canonical=new URL(sourceUrl);canonical.hash="";
    canonical.protocol=canonical.protocol.toLowerCase();
    canonical.hostname=canonical.hostname.toLowerCase();
+   let originalIntroduction="";
    if(typeof window.audioReadSavedCoverStage==="function"){
     const early=await window.audioReadSavedCoverStage(sourceUrl,expectedTitle).catch(()=>null);
     if(early?.introduction&&taskId===selected&&$("review-dialog").open&&!coverEvidence){
+     originalIntroduction=early.introduction;
      // Explicitly distinguish the successful original intro from a final
      // cross-checked cover analysis. Do not infer plot facts not in the cache.
      text($("review-cover-analysis"),
@@ -276,14 +295,7 @@
    const sourceLabel=originalSourceReview?
     "已載入本書原文章節核對的視覺分析及完整 HF Prompt（未呼叫 Gemini）。\n封面圖片尚待獨立生成與驗證。":
     "已載入本書已儲存的小說分析與 HF Prompt；封面圖片尚需獨立驗證 Manifest。";
-   text($("review-cover-analysis"),
-    (originalSourceReview?"資料來源：已保存的原文章節核對（非 Gemini 生成）\n\n":"")+
-    JSON.stringify({
-      review_method:data.analysis_method||"Gemini verified",
-      reviewed_source_chapters:data.reviewed_source_chapters||[],
-      research:data.research||{},story_facts:data.story_facts||[],
-      analysis:data.analysis,visual_brief:data.visual_brief||{}
-    },null,2));
+   text($("review-cover-analysis"),formatCoverAnalysis(data,originalIntroduction));
    text($("review-cover-prompt"),state.prompt);
    $("review-cover-analysis").classList.remove("is-unavailable");
    $("review-cover-prompt").classList.remove("is-unavailable");
@@ -346,7 +358,7 @@
      state.prompt=String(index.prompt||"");
      text($("review-cover-prompt"),state.prompt);
      $("review-copy-prompt").disabled=!state.prompt.trim();
-     text($("review-cover-analysis"),JSON.stringify(index.brief||{},null,2));
+     text($("review-cover-analysis"),formatCoverAnalysis(index.brief||{}));
      $("review-cover-analysis").classList.remove("is-unavailable");
      $("review-cover-prompt").classList.remove("is-unavailable");
      coverEvidence={task_id:selected,cover_sha256:index.cover_sha256,prompt_sha256:index.prompt_sha256};
