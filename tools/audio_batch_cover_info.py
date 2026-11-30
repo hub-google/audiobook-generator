@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from src.cloud_queue import GitHubQueueStore
-from src.metadata_gen import build_cover_information
+from src.metadata_gen import build_cover_information, COVER_TEMPLATE_VERSION
+from src.audio_precompute_cache import load_cover_information, save_cover_information
 
 TASK_PATTERN = re.compile(r"^book-\d{8}-[0-9a-f]{8}$")
 
@@ -26,19 +27,26 @@ def run_batch(tasks, generator=build_cover_information):
     if not tasks:
         raise ValueError("No books selected")
     output = {}
+    def restore_or_generate(task):
+        title = task.get("book_title") or "待解析"
+        url = task.get("catalog_url") or ""
+        cached = load_cover_information(url, title, template_version=COVER_TEMPLATE_VERSION)
+        if cached:
+            return cached, "cache_hit"
+        data = generator(title, url)
+        if not isinstance(data, dict) or not data.get("prompt") or not isinstance(data.get("analysis"), dict):
+            raise RuntimeError("Cover information lacks verified analysis or Prompt")
+        # A successful run must be durable before reporting completion.
+        if os.environ.get("GITHUB_TOKEN") and os.environ.get("GITHUB_REPOSITORY"):
+            save_cover_information(url, title, data, template_version=COVER_TEMPLATE_VERSION)
+        return data, "generated"
     with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
-        future_to_task = {
-            pool.submit(generator, task.get("book_title") or "待解析",
-                        task.get("catalog_url") or ""): task
-            for task in tasks
-        }
+        future_to_task = {pool.submit(restore_or_generate, task): task for task in tasks}
         for future in as_completed(future_to_task):
             task = future_to_task[future]
             try:
-                data = future.result()
-                if not isinstance(data, dict) or not data.get("prompt"):
-                    raise RuntimeError("Cover information lacks reviewed image Prompt")
-                output[task["task_id"]] = {"status": "completed", "data": data}
+                data, origin = future.result()
+                output[task["task_id"]] = {"status": "completed", "data": data, "origin": origin}
             except Exception as error:
                 # Do not accidentally publish API keys embedded in exception text.
                 output[task["task_id"]] = {"status": "failed", "error": type(error).__name__}
@@ -71,7 +79,7 @@ def main():
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
     )
     for row in data["results"]:
-        print(f"[BATCH_COVER] {row['task_id']} {row['status']}", flush=True)
+        print(f"[BATCH_COVER] {row['task_id']} {row['status']} {row.get('origin','')}", flush=True)
 
 
 if __name__ == "__main__":
