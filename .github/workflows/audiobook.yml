@@ -973,8 +973,8 @@ jobs:
 # ─────────────────────────────────────────────────────────────
   plan_parts:
     name: "🧭 確認影片分段計畫"
-    needs: [setup, resume_planner, process_chapters]
-    if: always() && inputs.execution_phase != 'scrape_only' && github.event_name == 'workflow_dispatch' && needs.setup.result == 'success' && needs.resume_planner.result == 'success' && needs.resume_planner.outputs.publication_complete != 'true' && (needs.process_chapters.result == 'success' || needs.process_chapters.result == 'skipped')
+    needs: [setup, resume_planner, process_chapters, tts_preflight]
+    if: always() && (needs.tts_preflight.result == 'success' || (needs.tts_preflight.result == 'skipped' && (needs.resume_planner.outputs.mode == 'publication' || needs.resume_planner.outputs.mode == 'final_merge'))) && inputs.execution_phase != 'scrape_only' && github.event_name == 'workflow_dispatch' && needs.setup.result == 'success' && needs.resume_planner.result == 'success' && needs.resume_planner.outputs.publication_complete != 'true' && (needs.process_chapters.result == 'success' || needs.process_chapters.result == 'skipped')
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/hub-google/audiobook-worker@sha256:8c6b974d2a62daa17234d0d05729db071c9bbb75ca88dbd18964f6f2cf7e7fb0
@@ -1555,7 +1555,7 @@ jobs:
   strict_success_gate:
     name: "最終完成驗收"
     if: always() && github.event_name == 'workflow_dispatch' && inputs.execution_phase != 'scrape_only'
-    needs: [setup, resume_planner, process_chapters, plan_parts, merge_parts, final_merge, upload_to_youtube]
+    needs: [setup, resume_planner, process_chapters, tts_preflight, plan_parts, merge_parts, final_merge, upload_to_youtube]
     runs-on: ubuntu-latest
     steps:
       - name: Require every production job to succeed
@@ -1564,6 +1564,7 @@ jobs:
           PLANNER_RESULT: ${{ needs.resume_planner.result }}
           PUBLICATION_COMPLETE: ${{ needs.resume_planner.outputs.publication_complete }}
           WORKERS_RESULT: ${{ needs.process_chapters.result }}
+          TTS_PREFLIGHT_RESULT: ${{ needs.tts_preflight.result }}
           PLAN_RESULT: ${{ needs.plan_parts.result }}
           MERGE_RESULT: ${{ needs.merge_parts.result }}
           FINAL_MERGE_RESULT: ${{ needs.final_merge.result }}
@@ -1578,6 +1579,10 @@ jobs:
           echo "- Final Merge validation: **$FINAL_MERGE_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- YouTube video/subtitle/playlist publication: **$YOUTUBE_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           if [ "$SETUP_RESULT" != "success" ] || [ "$PLANNER_RESULT" != "success" ]; then
+            exit 1
+          fi
+          if [ "$TTS_PREFLIGHT_RESULT" = "failure" ] || [ "$TTS_PREFLIGHT_RESULT" = "cancelled" ]; then
+            echo "TTS service unavailable; reason=ttsServiceUnavailable"
             exit 1
           fi
           if [ "$PUBLICATION_COMPLETE" = "true" ]; then
