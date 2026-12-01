@@ -57,5 +57,5 @@ def test_chapter_cancels_pending_segments_on_service_rejection(tmp_path):
                 )
 
     asyncio.run(run())
-    assert len(calls) <= 3
+    assert len(calls) == 1
     assert not list(tmp_path.rglob("*.wav"))
