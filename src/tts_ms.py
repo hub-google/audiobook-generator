@@ -398,6 +398,17 @@ def run_tts_ms(target_indices=None):
         wav_filename = f"{book_title}_chapter_{chap_num}.wav"
         wav_path = os.path.join(audio_dir, wav_filename)
         srt_path = os.path.join(workspace_dir, "Subtitles", f"{book_title}_chapter_{chap_num}.srt")
+        # A WAV/SRT produced by an older workflow may contain silent-fallback
+        # segments while still passing format and subtitle validators.
+        # Only v6 proof bound to these exact inputs and WAV may be resumed.
+        speech_proof_path = wav_path + ".speech-proof.json"
+        expected_proof_signature = stable_signature({
+            "version": "tts-v6-strict-speech-no-silence",
+            "lines": lines,
+            "voice": voice,
+            "rate": rate,
+            "settings_signature": settings_signature,
+        })
 
         try:
             wav_validation = validate_wav(wav_path)
@@ -406,9 +417,23 @@ def run_tts_ms(target_indices=None):
         except (ArtifactValidationError, OSError, ValueError):
             wav_ok = srt_ok = False
         if wav_ok and srt_ok:
-            logging.info(f"[TTS_MS] Skipping existing WAV + SRT: {wav_filename}")
-            succeeded_chapters.add(int(chap_num))
-            continue
+            try:
+                with open(speech_proof_path, encoding="utf-8") as proof_file:
+                    proof = json.load(proof_file)
+                verified_proof = (
+                    proof.get("signature") == expected_proof_signature
+                    and proof.get("wav_sha256") == wav_validation["sha256"]
+                )
+            except (OSError, ValueError, TypeError, AttributeError):
+                verified_proof = False
+            if verified_proof:
+                logging.info(f"[TTS_MS] Skipping verified strict-speech WAV + SRT: {wav_filename}")
+                succeeded_chapters.add(int(chap_num))
+                continue
+            logging.warning(
+                "[TTS_MS] 第 %s 章已有 WAV/SRT，但沒有相符的無靜音語音證明；重新製作以防舊靜音墊檔混入",
+                chap_num,
+            )
         if wav_ok != srt_ok:
             logging.warning("[TTS_MS] 第 %s 章只有部分產物，清除後安全重建 WAV + SRT。", chap_num)
             for incomplete_path in (wav_path, srt_path):
@@ -520,6 +545,28 @@ def run_tts_ms(target_indices=None):
                 continue  # 進入下一次章節重試
 
             # 三步全部通過 ✅
+            # Record a strict-speech proof only after both final artifacts
+            # validate. Old jobs without proof must not be mistaken for v6.
+            try:
+                final_audio = validate_wav(wav_path)
+                validate_srt(
+                    srt_path, final_audio["duration_seconds"],
+                    expected_text="".join(lines),
+                )
+                proof_tmp = speech_proof_path + ".tmp"
+                with open(proof_tmp, "w", encoding="utf-8") as proof_file:
+                    json.dump({
+                        "version": 6,
+                        "signature": expected_proof_signature,
+                        "wav_sha256": final_audio["sha256"],
+                    }, proof_file, ensure_ascii=False, sort_keys=True)
+                    proof_file.flush()
+                    os.fsync(proof_file.fileno())
+                os.replace(proof_tmp, speech_proof_path)
+            except (ArtifactValidationError, OSError, ValueError) as error:
+                logging.error("[TTS_MS] 第 %s 章無靜音證明驗證失敗：%s", chap_num, error)
+                continue
+
             chapter_success = True
             logging.info(
                 f"[TTS_MS] ✅ 第 {chap_num} 章完成 "
