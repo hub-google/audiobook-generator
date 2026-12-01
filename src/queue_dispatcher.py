@@ -534,6 +534,18 @@ class Dispatcher:
                             preflight_failure_reason(task, scrape_run, cover_run)
                             or f"cover_failed_after_{MAX_IMMEDIATE_COVER_RERUNS}_reruns",
                         )
+                elif (
+                    scrape.get("status") == "completed"
+                    and cover.get("status") == "pending"
+                    and not cover.get("run_id")
+                    and scrape_run
+                    and scrape_run.get("conclusion") == "success"
+                ):
+                    # A historical book may have valid, fully completed TXT
+                    # artifacts but need a new cover preflight. Queue only the
+                    # missing cover without dispatching a second TXT crawl.
+                    # The verified Run ID remains bound to the original book.
+                    new_status, reason = "queued", "cover_preflight_pending"
                 elif "failed" in statuses:
                     failed_names = [name for name, state in (("TXT", scrape), ("封面", cover)) if state.get("status") == "failed"]
                     new_status, reason = "needs_attention", "preflight_failed:" + ",".join(failed_names)
