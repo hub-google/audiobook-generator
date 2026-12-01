@@ -92,5 +92,29 @@ class TTSSpeedTests(unittest.TestCase):
         self.assertEqual(calls, [("测试文字", "zh-CN-YunjianNeural", "+25%")])
 
 
+    def test_tts_never_produces_silent_fallback_even_when_legacy_job_requests_it(self):
+        class FailingCommunicate:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def save(self, path):
+                raise RuntimeError("simulated provider failure")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            mp3_path = os.path.join(temp_dir, "failed.mp3")
+            wav_path = os.path.join(temp_dir, "failed.wav")
+            with patch("src.tts_ms.edge_tts.Communicate", FailingCommunicate):
+                with patch("src.tts_ms.create_silent_wav", side_effect=AssertionError(
+                        "Missing narration must never be replaced with silence")):
+                    result = asyncio.run(_generate_one_segment(
+                        asyncio.Semaphore(1), "這段文字必須朗讀",
+                        mp3_path, wav_path, "no-silent-fallback",
+                        "zh-CN-YunjianNeural",
+                        max_retries=1, normalized_retries=0,
+                        split_retries=0, silent_fallback=True,
+                    ))
+            self.assertFalse(result)
+            self.assertFalse(os.path.exists(wav_path))
+
 if __name__ == "__main__":
     unittest.main()
