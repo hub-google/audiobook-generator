@@ -500,10 +500,14 @@ def apply_command(command, store, profiles, issue_number, token, repo):
                 current = api("GET", f"actions/runs/{run_id}", token, repo)
                 if current.get("status") == "completed":
                     continue
-                try:
-                    api("POST", f"actions/runs/{run_id}/cancel", token, repo)
-                except RuntimeError:
+                # Repeated cancellation must stop jobs that ignore ordinary cancellation.
+                if task.get("status") == "canceling" or values.get("force") is True:
                     api("POST", f"actions/runs/{run_id}/force-cancel", token, repo)
+                else:
+                    try:
+                        api("POST", f"actions/runs/{run_id}/cancel", token, repo)
+                    except RuntimeError:
+                        api("POST", f"actions/runs/{run_id}/force-cancel", token, repo)
             # The dispatcher observes terminal Runs and settles the final state;
             # never claim stopped before GitHub confirms the cancellation.
             return update_task(q,ids[0],status="canceling",reason="user_cancelled")
