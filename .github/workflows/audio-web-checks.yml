@@ -30,6 +30,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  packages: read
 jobs:
   regression:
     if: github.event_name == 'pull_request' || inputs.suite == 'regression'
@@ -38,6 +39,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+        with: {fetch-depth: 2}
       - uses: actions/setup-python@v6
         with: {python-version: '3.11', cache: pip}
       - name: "安裝程式與測試套件"
@@ -65,6 +67,242 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y xvfb
       - name: "執行完整回歸測試"
         run: xvfb-run -a python -m pytest -q tests
+      - name: "TTS 變更時驗證正式工作機的實際語音"
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          if ! git diff --name-only HEAD^1 HEAD | grep -Eq '^(requirements\.txt|Dockerfile\.worker|src/tts_ms\.py|tools/tts_service_preflight\.py|\.github/workflows/audiobook\.yml)
+  ui-smoke:
+    name: "桌面與手機網頁驗收"
+    # UI screenshots are valuable even if unrelated backend tests fail.
+    if: ${{ always() && !cancelled() && (github.event_name == 'pull_request' || inputs.suite == 'regression') }}
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - name: "安裝瀏覽器驅動及測試封面圖片套件"
+        run: pip install playwright Pillow
+      - name: "安裝繁體中文字型，確保驗收截圖可閱讀"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          fc-match -f "%{family}\n" "Noto Sans CJK TC" | grep -q "Noto Sans CJK"
+      - name: "檢查電腦與手機網頁"
+        run: python -m tools.verify_audio_web
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: audio-web-ui-screenshots
+          path: ui-test-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
+  cover-live-probe:
+    name: "封面服務連線實測"
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'cover'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11', cache: pip}
+      - run: pip install -r requirements.txt
+      - name: "實際測試 Cloudflare 免費封面生成"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_IMAGE_MODEL: gemini-2.5-flash-image
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_WORKERS_FREE_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_CONFIRMED }}
+          COVER_IMAGE_PROVIDER: cloudflare
+        run: python -m tools.cover_provider_probe
+      - uses: actions/upload-artifact@v6
+        if: success()
+        with:
+          name: cloudflare-cover-probe
+          path: cloudflare-cover-probe.jpg
+          if-no-files-found: ignore
+  browser:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'web-buttons'
+    name: "逐項檢查按鈕與外部跳轉"
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.11"}
+      - run: pip install playwright Pillow pytest
+      - name: "驗證 ZIP 分片完整性與 JS 語法"
+        run: |
+          python -m pytest -q tests/test_audio_export_chunks.py
+          for js in docs/site/*.js; do node --check "$js"; done
+      - run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
+      - name: "Chrome 中測試按鈕／連結／不開外部視窗"
+        run: python -m tools.audit_audio_buttons
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: audio-button-audit-screenshots-and-report
+          path: ui-test-screenshots/audio-all-buttons*
+          if-no-files-found: warn
+          retention-days: 7
+  verify:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'external-services'
+    name: "檢查外部服務及影音製作"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11', cache: pip}
+      - name: "安裝執行環境"
+        run: pip install -r requirements.txt
+      - name: "安裝影音處理工具 FFmpeg"
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - name: "檢查 HF 資料、YouTube 登入及語音影片製作"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_ARCHIVE_REPO: ${{ vars.HF_ARCHIVE_REPO }}
+          YOUTUBE_CLIENT_ID_1: ${{ secrets.YOUTUBE_CLIENT_ID_1 }}
+          YOUTUBE_CLIENT_SECRET_1: ${{ secrets.YOUTUBE_CLIENT_SECRET_1 }}
+          YOUTUBE_REFRESH_TOKEN_1: ${{ secrets.YOUTUBE_REFRESH_TOKEN_1 }}
+          YOUTUBE_EXPECTED_ACCOUNT_COUNT: "1"
+        run: python -m tools.live_service_check
+      - name: "免費額度已確認時實際驗證 Cloudflare 封面生成"
+        if: ${{ vars.CLOUDFLARE_WORKERS_FREE_CONFIRMED == 'true' }}
+        env:
+          COVER_IMAGE_PROVIDER: cloudflare
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_WORKERS_FREE_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_CONFIRMED }}
+        run: python -m tools.cover_provider_probe
+      - name: "記錄 Cloudflare 免費額度驗證未啟用"
+        if: ${{ vars.CLOUDFLARE_WORKERS_FREE_CONFIRMED != 'true' }}
+        run: echo "Cloudflare image generation NOT tested (free quota confirmation missing)."
+      - name: "封面測試成果（不含任何金鑰）"
+        if: ${{ success() && vars.CLOUDFLARE_WORKERS_FREE_CONFIRMED == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: audio-cloudflare-free-cover-smoke
+          path: cloudflare-cover-probe.jpg
+          if-no-files-found: error
+          retention-days: 3
+  live-search:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'live-search'
+    name: "實際呼叫無 Token 搜尋服務"
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - name: "查詢書名、九站、CORS 與輸入檢查"
+        run: python tools/probe_audio_search_api.py
+  source:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'sources'
+    name: "抓文驗證｜${{ matrix.source }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [hjwzw, shuba69, czbooks, twkan, moon17, book8, xszj, sixk, metanovel]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install requests beautifulsoup4 pyyaml curl_cffi
+      - name: "九站抽樣，以及實際失敗書籍回歸測試"
+        env:
+          SOURCE_ID: ${{ matrix.source }}
+        shell: bash
+        run: |
+          if [ "$SOURCE_ID" = "shuba69" ]; then
+            python -m tools.validate_sources_live "$SOURCE_ID" --queue-target "https://www.69shuba.com/book/88746/"
+          elif [ "$SOURCE_ID" = "moon17" ]; then
+            python -m tools.validate_sources_live "$SOURCE_ID"
+            # Regression: six real chapters which previously had scrambled order.
+            python -m tools.validate_full_novel_sources moon17 --chapters 204,253,258,323,393,394
+          else
+            python -m tools.validate_sources_live "$SOURCE_ID"
+          fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: source-validation-${{ matrix.source }}
+          path: |
+            source-report.json
+            source-full-report.json
+          if-no-files-found: warn
+          retention-days: 7
+  targeted_shuba:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'full-sources'
+    name: "先驗證 69書吧舊失敗章節 40、71、157"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: "安裝抓文依賴"
+        run: python -m pip install requests beautifulsoup4 pyyaml curl_cffi
+      - name: "實際讀取原失敗小說的 3 個章節"
+        run: python -m tools.validate_full_novel_sources shuba69 --chapters 40,71,157
+      - name: "保留失敗明細（只存雜湊及檢查結果）"
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-source-targeted-shuba69
+          path: source-full-report.json
+          if-no-files-found: warn
+          retention-days: 14
+  each_full_novel:
+    name: "整本抓文｜${{ matrix.source }}"
+    needs: [targeted_shuba]
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.suite == 'full-sources' }}
+    runs-on: ubuntu-latest
+    # 1196 chapters at the source's safe pace exceed 60 minutes.
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        # Push after a targeted scraper/validator repair only reruns the affected
+        # 69shuba book. Manual dispatch runs all nine for full acceptance.
+        source: ["hjwzw","shuba69","czbooks","twkan","sixk","xszj","metanovel","moon17","book8"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: "安裝抓文依賴"
+        run: python -m pip install requests beautifulsoup4 pyyaml curl_cffi
+      - name: "完整抓取並逐章驗證同一本小說"
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python -m tools.validate_full_novel_sources "${{ matrix.source }}"
+      - name: "保留全本驗證結果（不複製正文）"
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-source-report-${{ matrix.source }}
+          path: source-full-report.json
+          if-no-files-found: warn
+          retention-days: 14
+; then
+            echo "No production TTS runtime changes; skipping live probe."
+            exit 0
+          fi
+          image="$(python -c 'import yaml; print(yaml.safe_load(open(".github/workflows/audiobook.yml"))["jobs"]["tts_preflight"]["container"]["image"])')"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GH_ACTOR" --password-stdin
+          docker run --rm -v "$PWD:/workspace" -w /workspace "$image" bash -ec 'python -c "import importlib.metadata; print(\"Previous edge-tts version:\", importlib.metadata.version(\"edge-tts\"))"; python -m pip install "edge-tts==7.4.2"; python -m tools.tts_service_preflight'
+
   ui-smoke:
     name: "桌面與手機網頁驗收"
     # UI screenshots are valuable even if unrelated backend tests fail.
