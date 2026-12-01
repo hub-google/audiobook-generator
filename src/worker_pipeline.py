@@ -343,6 +343,10 @@ def run_resumable_chapter(config, checkpoint, chapter_url, chapter_num, worker_i
                 )
                 return
             except Exception as error:
+                if getattr(error, "tts_service_unavailable", False):
+                    for stage in stage_names:
+                        checkpoint.mark_failed(chapter_num, stage, error)
+                    raise
                 last_op_error = error
                 logging.warning(
                     "[WORKER] Chapter %s stage %s attempt %s/3 failed: %s",
@@ -479,6 +483,9 @@ def run_pipeline(config, worker_id=0, chapters=None, exact_indices=None,
             # while any chapter remains incomplete.
             logging.exception("[CHECKPOINT] Worker-%s chapter %s stopped: %s",
                               worker_id, chapter_num, error)
+            if getattr(error, "tts_service_unavailable", False):
+                checkpoint.export_manifest()
+                raise
 
     final_failed = set(checkpoint.incomplete_chapters())
     missing_chapters = set(checkpoint.source_missing_chapters())
