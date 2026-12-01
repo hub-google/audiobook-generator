@@ -727,8 +727,8 @@ jobs:
 # ─────────────────────────────────────────────────────────────
 # Worker Pipeline: 並行獨立處理各 Worker 的章節 (一條龍 End-to-End)
 # ─────────────────────────────────────────────────────────────
-  process_chapters:
-    name: "⚡ 製作語音與影片｜工作機 ${{ matrix.worker_id }}（第 ${{ matrix.start_chap }}–${{ matrix.end_chap }} 章）"
+  tts_preflight:
+    name: "語音服務實測｜成功後才啟動工作機"
     needs: [setup, resume_planner, scrape_chapters]
     if: |
       always() &&
@@ -745,8 +745,39 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download shared config
+        uses: actions/download-artifact@v7
+        with:
+          name: shared-config
+      - name: Install locked TTS client
+        run: python -m pip install "edge-tts==7.4.2"
+      - name: Synthesize and verify actual speech
+        run: python -m tools.tts_service_preflight
+
+  process_chapters:
+    name: "⚡ 製作語音與影片｜工作機 ${{ matrix.worker_id }}（第 ${{ matrix.start_chap }}–${{ matrix.end_chap }} 章）"
+    needs: [setup, resume_planner, scrape_chapters, tts_preflight]
+    if: |
+      always() &&
+      inputs.execution_phase != 'scrape_only' &&
+      needs.tts_preflight.result == 'success' &&
+      needs.setup.result == 'success' &&
+      needs.resume_planner.result == 'success' &&
+      (needs.scrape_chapters.result == 'success' || needs.scrape_chapters.result == 'skipped') &&
+      needs.resume_planner.outputs.publication_complete != 'true' &&
+      needs.resume_planner.outputs.mode != 'publication' &&
+      needs.resume_planner.outputs.mode != 'final_merge'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/hub-google/audiobook-worker@sha256:8c6b974d2a62daa17234d0d05729db071c9bbb75ca88dbd18964f6f2cf7e7fb0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       # TTS / rendering workers must not inherit the chapter-source crawler rate limit.
       # This stage uses saved chapter text; keep its compute parallelism independent.
       max-parallel: 17
@@ -801,6 +832,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: ${{ inputs.scrape_source_run_id }}
+
+      - name: Install locked TTS client
+        if: steps.artifact_restore.outputs.complete != 'true'
+        run: python -m pip install "edge-tts==7.4.2"
 
       - name: Run Per-Chapter End-to-End Pipeline (Real-Time Saving)
         if: steps.artifact_restore.outputs.complete != 'true'
@@ -938,8 +973,8 @@ jobs:
 # ─────────────────────────────────────────────────────────────
   plan_parts:
     name: "🧭 確認影片分段計畫"
-    needs: [setup, resume_planner, process_chapters]
-    if: always() && inputs.execution_phase != 'scrape_only' && github.event_name == 'workflow_dispatch' && needs.setup.result == 'success' && needs.resume_planner.result == 'success' && needs.resume_planner.outputs.publication_complete != 'true' && (needs.process_chapters.result == 'success' || needs.process_chapters.result == 'skipped')
+    needs: [setup, resume_planner, process_chapters, tts_preflight]
+    if: always() && (needs.tts_preflight.result == 'success' || (needs.tts_preflight.result == 'skipped' && (needs.resume_planner.outputs.mode == 'publication' || needs.resume_planner.outputs.mode == 'final_merge'))) && inputs.execution_phase != 'scrape_only' && github.event_name == 'workflow_dispatch' && needs.setup.result == 'success' && needs.resume_planner.result == 'success' && needs.resume_planner.outputs.publication_complete != 'true' && (needs.process_chapters.result == 'success' || needs.process_chapters.result == 'skipped')
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/hub-google/audiobook-worker@sha256:8c6b974d2a62daa17234d0d05729db071c9bbb75ca88dbd18964f6f2cf7e7fb0
@@ -1520,7 +1555,7 @@ jobs:
   strict_success_gate:
     name: "最終完成驗收"
     if: always() && github.event_name == 'workflow_dispatch' && inputs.execution_phase != 'scrape_only'
-    needs: [setup, resume_planner, process_chapters, plan_parts, merge_parts, final_merge, upload_to_youtube]
+    needs: [setup, resume_planner, process_chapters, tts_preflight, plan_parts, merge_parts, final_merge, upload_to_youtube]
     runs-on: ubuntu-latest
     steps:
       - name: Require every production job to succeed
@@ -1529,6 +1564,7 @@ jobs:
           PLANNER_RESULT: ${{ needs.resume_planner.result }}
           PUBLICATION_COMPLETE: ${{ needs.resume_planner.outputs.publication_complete }}
           WORKERS_RESULT: ${{ needs.process_chapters.result }}
+          TTS_PREFLIGHT_RESULT: ${{ needs.tts_preflight.result }}
           PLAN_RESULT: ${{ needs.plan_parts.result }}
           MERGE_RESULT: ${{ needs.merge_parts.result }}
           FINAL_MERGE_RESULT: ${{ needs.final_merge.result }}
@@ -1543,6 +1579,10 @@ jobs:
           echo "- Final Merge validation: **$FINAL_MERGE_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- YouTube video/subtitle/playlist publication: **$YOUTUBE_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           if [ "$SETUP_RESULT" != "success" ] || [ "$PLANNER_RESULT" != "success" ]; then
+            exit 1
+          fi
+          if [ "$TTS_PREFLIGHT_RESULT" = "failure" ] || [ "$TTS_PREFLIGHT_RESULT" = "cancelled" ]; then
+            echo "TTS service unavailable; reason=ttsServiceUnavailable"
             exit 1
           fi
           if [ "$PUBLICATION_COMPLETE" = "true" ]; then

@@ -30,6 +30,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  packages: read
 jobs:
   regression:
     if: github.event_name == 'pull_request' || inputs.suite == 'regression'
@@ -38,6 +39,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+        with: {fetch-depth: 2}
       - uses: actions/setup-python@v6
         with: {python-version: '3.11', cache: pip}
       - name: "安裝程式與測試套件"
@@ -65,6 +67,20 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y xvfb
       - name: "執行完整回歸測試"
         run: xvfb-run -a python -m pytest -q tests
+      - name: "TTS 變更時驗證正式工作機的實際語音"
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          if ! git diff --name-only HEAD^1 HEAD | grep -Eq '^(requirements\.txt|Dockerfile\.worker|src/tts_ms\.py|tools/tts_service_preflight\.py|\.github/workflows/audiobook\.yml)$'; then
+            echo "No production TTS runtime changes; skipping live probe."
+            exit 0
+          fi
+          image="$(python -c 'import yaml; print(yaml.safe_load(open(".github/workflows/audiobook.yml"))["jobs"]["tts_preflight"]["container"]["image"])')"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GH_ACTOR" --password-stdin
+          docker run --rm -v "$PWD:/workspace" -w /workspace "$image" bash -ec 'python -c "import importlib.metadata; print(\"Previous edge-tts version:\", importlib.metadata.version(\"edge-tts\"))"; python -m pip install "edge-tts==7.4.2"; python -m tools.tts_service_preflight'
   ui-smoke:
     name: "桌面與手機網頁驗收"
     # UI screenshots are valuable even if unrelated backend tests fail.

@@ -330,6 +330,10 @@ class Dispatcher:
         if not text:
             return "otherError", datetime.now(timezone.utc) + timedelta(hours=2)
 
+        if "reason=ttsServiceUnavailable" in text:
+            # A provider rejection needs operator attention, never a whole-book auto-retry.
+            return "ttsServiceUnavailable", None
+
         reason_match = re.findall(r"reason=([^ |\r\n]+)", text)
         retry_match = re.findall(r"retry(?: after|_at=)([0-9T:.+\-Z]+)", text)
         reason = reason_match[-1] if reason_match else "otherError"

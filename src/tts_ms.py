@@ -160,24 +160,40 @@ def create_silent_wav(wav_path, ffmpeg_path="ffmpeg", duration=1.5):
         return False
 
 
+class TTSServiceUnavailable(RuntimeError):
+    """Provider rejected service access; retrying other text is not a fix."""
+    tts_service_unavailable = True
+
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"TTS service rejected request (HTTP {status}); reason=ttsServiceUnavailable")
+
+
 async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label, voice,
                                 rate="+0%", ffmpeg_path="ffmpeg", max_retries=5,
                                 normalized_retries=3, split_retries=3,
                                 silent_fallback=False, silent_duration=1.5,
-                                fallback_records=None, chapter=None, segment_index=None):
+                                fallback_records=None, chapter=None, segment_index=None,
+                                provider_failure=None):
     """
     非同步生成單一段落的 Edge-TTS MP3。
     使用 Semaphore 限制最大並行數，失敗時最多重試 max_retries 次。
-    若全部失敗（如觸發微軟敏感詞過濾），自動改用 1.5s 靜音 WAV 墊檔容錯。
+    服務拒絕存取時立即中止，不使用靜音替代。
     """
     original_speech = speech_text_for_voice(text, voice)
     clean_t = sanitize_text(original_speech)
     attempts = []
+    if provider_failure is None:
+        provider_failure = []
 
     async with semaphore:
+        if provider_failure:
+            raise provider_failure[0]
         async def attempt_text(candidate, count, stage, target_mp3):
             last_error = None
             for attempt in range(max(0, int(count))):
+                if provider_failure:
+                    raise provider_failure[0]
                 try:
                     communicate = edge_tts.Communicate(candidate, voice, rate=rate)
                     await communicate.save(target_mp3)
@@ -185,7 +201,21 @@ async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label,
                         attempts.append({"stage": stage, "attempt": attempt + 1, "success": True})
                         return True, None
                     raise ValueError("MP3 output is empty or too small")
+                except asyncio.CancelledError:
+                    if os.path.exists(target_mp3):
+                        try: os.remove(target_mp3)
+                        except OSError: pass
+                    raise
                 except Exception as error:
+                    status = getattr(error, "status", None)
+                    if status in (401, 403, 429):
+                        if os.path.exists(target_mp3):
+                            try: os.remove(target_mp3)
+                            except OSError: pass
+                        failure = TTSServiceUnavailable(status)
+                        if not provider_failure:
+                            provider_failure.append(failure)
+                        raise failure from None
                     last_error = error
                     attempts.append({"stage": stage, "attempt": attempt + 1,
                                      "success": False, "reason": str(error)[:300]})
@@ -237,6 +267,7 @@ async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, 
     - 回傳 (generated_parts, valid_lines) 表示全部成功。
     """
     semaphore = asyncio.Semaphore(max_concurrency)
+    provider_failure = []
 
     # 整理每個段落的中繼資訊，保留 Cleaner 的空白行作為段落邊界。
     task_metas = []
@@ -277,7 +308,7 @@ async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, 
                 semaphore, text, mp3_path, wav_path, part_label, voice,
                 rate, ffmpeg_path, max_retries, normalized_retries, split_retries,
                 silent_fallback, silent_duration, fallback_records, chap_num,
-                len(skip_flags) + 1,
+                len(skip_flags) + 1, provider_failure=provider_failure,
             ))
             skip_flags.append(False)
 
@@ -285,7 +316,15 @@ async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, 
     pending_coros = [(i, c) for i, (c, skip) in enumerate(zip(coros, skip_flags)) if not skip]
     if pending_coros:
         logging.info(f"[TTS_MS] 第 {chap_num} 章：並行生成 {len(pending_coros)} 段語音 (並行={max_concurrency})")
-        await asyncio.gather(*[c for _, c in pending_coros])
+        tasks = [asyncio.create_task(c) for _, c in pending_coros]
+        try:
+            await asyncio.gather(*tasks)
+        except TTSServiceUnavailable:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
 
     # 將本輪成功的 MP3 轉為 WAV，並保留已成功的段落 WAV 快取
     for i, (text, paragraph_end, mp3_path, wav_path, part_label) in enumerate(task_metas):

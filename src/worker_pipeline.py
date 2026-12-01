@@ -76,7 +76,7 @@ def build_stage_settings(config):
                     "catalog_url": config.get("catalog_url"),
                     "parser": config.get("crawler") or {}},
         "cleaner": {"version": "cleaner-v5", **(config.get("cleaner") or {})},
-        "tts": {"version": "tts-v5-content-cache", **tts},
+        "tts": {**tts, "version": "tts-v6-strict-speech-no-silence"},
         "subtitle": {"version": "subtitle-v3-coverage", **(config.get("subtitle") or {}),
                      "coverage": validation.get("verify_subtitle_text_coverage", True)},
         "image": {"version": "chapter-image-v3", "cover": config.get("cover") or {},
@@ -343,6 +343,10 @@ def run_resumable_chapter(config, checkpoint, chapter_url, chapter_num, worker_i
                 )
                 return
             except Exception as error:
+                if getattr(error, "tts_service_unavailable", False):
+                    for stage in stage_names:
+                        checkpoint.mark_failed(chapter_num, stage, error)
+                    raise
                 last_op_error = error
                 logging.warning(
                     "[WORKER] Chapter %s stage %s attempt %s/3 failed: %s",
@@ -479,6 +483,9 @@ def run_pipeline(config, worker_id=0, chapters=None, exact_indices=None,
             # while any chapter remains incomplete.
             logging.exception("[CHECKPOINT] Worker-%s chapter %s stopped: %s",
                               worker_id, chapter_num, error)
+            if getattr(error, "tts_service_unavailable", False):
+                checkpoint.export_manifest()
+                raise
 
     final_failed = set(checkpoint.incomplete_chapters())
     missing_chapters = set(checkpoint.source_missing_chapters())

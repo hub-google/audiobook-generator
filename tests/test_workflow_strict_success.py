@@ -55,7 +55,7 @@ class WorkflowStrictSuccessTests(unittest.TestCase):
         gate = self.jobs["strict_success_gate"]
         self.assertEqual(
             set(gate["needs"]),
-            {"setup", "resume_planner", "process_chapters", "plan_parts", "merge_parts", "final_merge", "upload_to_youtube"},
+            {"setup", "resume_planner", "tts_preflight", "process_chapters", "plan_parts", "merge_parts", "final_merge", "upload_to_youtube"},
         )
         command = gate["steps"][0]["run"]
         self.assertIn('"$SETUP_RESULT" != "success"', command)
@@ -64,6 +64,14 @@ class WorkflowStrictSuccessTests(unittest.TestCase):
         self.assertIn('"$MERGE_RESULT" != "success"', command)
         self.assertIn('"$YOUTUBE_RESULT" != "success"', command)
         self.assertIn("exit 1", command)
+
+    def test_live_tts_gate_blocks_workers_and_publication_on_failure(self):
+        for job_name in ("process_chapters", "plan_parts", "strict_success_gate"):
+            self.assertIn("tts_preflight", self.jobs[job_name]["needs"], job_name)
+        self.assertIn("needs.tts_preflight.result == 'success'", self.jobs["process_chapters"]["if"])
+        self.assertIn("needs.tts_preflight.result == 'success'", self.jobs["plan_parts"]["if"])
+        self.assertTrue(self.jobs["process_chapters"]["strategy"]["fail-fast"])
+        self.assertIn('"$TTS_PREFLIGHT_RESULT" = "failure"', self.jobs["strict_success_gate"]["steps"][0]["run"])
 
     def test_dispatcher_runs_one_task_aware_decision(self):
         steps = self.dispatcher_jobs["dispatch_once"]["steps"]
