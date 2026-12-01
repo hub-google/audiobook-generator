@@ -163,7 +163,7 @@ def create_silent_wav(wav_path, ffmpeg_path="ffmpeg", duration=1.5):
 async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label, voice,
                                 rate="+0%", ffmpeg_path="ffmpeg", max_retries=5,
                                 normalized_retries=3, split_retries=3,
-                                silent_fallback=True, silent_duration=1.5,
+                                silent_fallback=False, silent_duration=1.5,
                                 fallback_records=None, chapter=None, segment_index=None):
     """
     非同步生成單一段落的 Edge-TTS MP3。
@@ -216,25 +216,19 @@ async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label,
         if ok:
             logging.info(f"[TTS_MS] ✓ {part_label}")
             return True
-        if silent_fallback and create_silent_wav(wav_path, ffmpeg_path, duration=float(silent_duration)):
-            record = {
-                "silent_fallback_used": True, "chapter": chapter,
-                "segment_index": segment_index,
-                "original_text_hash": hashlib.sha256(str(text).encode("utf-8")).hexdigest(),
-                "failure_reason": str(last_error)[:500], "attempts": attempts,
-                "completed_at": datetime.now(timezone.utc).isoformat(),
-            }
-            if fallback_records is not None:
-                fallback_records.append(record)
-            logging.warning("[TTS_MS] %s 使用有限 Silent Fallback", part_label)
-            return True
+        # Never hide missing narration behind a valid-looking silence WAV.
+        # The caller retries the chapter and fails closed if every attempt fails.
+        logging.error(
+            "[TTS_MS] %s 語音產生失敗，禁止以靜音代替；已嘗試 %s 次，原因：%s",
+            part_label, len(attempts), str(last_error)[:300],
+        )
         return False
 
 
 async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, rate,
                                   ffmpeg_path, max_concurrency=5, max_retries=5,
                                   normalized_retries=3, split_retries=3,
-                                  silent_fallback=True, silent_duration=1.5,
+                                  silent_fallback=False, silent_duration=1.5,
                                   settings_signature="", fallback_records=None):
     """
     並行非同步處理一章所有段落。
@@ -366,9 +360,13 @@ def run_tts_ms(target_indices=None):
     split_retries = int(tts_cfg.get('split_retries', 3))
     chapter_retries = int(tts_cfg.get('chapter_retries', 3))
     fallback_cfg = tts_cfg.get('silent_fallback') or {}
-    fallback_enabled = fallback_cfg.get('enabled', True)
+    # Legacy saved jobs may still explicitly request silent_fallback=True.
+    # Enforce speech completeness independent of their historical config.
+    fallback_enabled = False
+    if fallback_cfg.get("enabled", False):
+        logging.warning("[TTS_MS] 舊設定的靜音替代已強制停用；語音失敗將使章節重試")
     fallback_duration = float(fallback_cfg.get('duration_seconds', 1.5))
-    settings_signature = stable_signature({"version": "tts-v5-content-cache", **tts_cfg})
+    settings_signature = stable_signature({"version": "tts-v6-strict-speech-no-silence", **tts_cfg})
     fallback_records = []
     logging.info("[TTS_MS] Edge-TTS voice=%s, rate=%s", voice, rate)
 
