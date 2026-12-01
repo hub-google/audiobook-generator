@@ -420,6 +420,12 @@ class Dispatcher:
                     next_status = "running" if raw_status != "completed" else (
                         "completed" if conclusion == "success" else "failed"
                     )
+                    # Track attempts even when a terminal stage is diagnosed
+                    # via the stale-preflight guard before retry handling.
+                    observed_attempt = int(run.get("run_attempt") or 1)
+                    if int(state.get("run_attempt") or 0) != observed_attempt:
+                        state["run_attempt"] = observed_attempt
+                        changed = True
                     if state.get("run_id") != run_id or state.get("status") != next_status:
                         # A previous attempt's diagnosis is not evidence for a new Run.
                         if state.get("run_id") != run_id:
