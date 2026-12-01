@@ -173,7 +173,8 @@ async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label,
                                 rate="+0%", ffmpeg_path="ffmpeg", max_retries=5,
                                 normalized_retries=3, split_retries=3,
                                 silent_fallback=False, silent_duration=1.5,
-                                fallback_records=None, chapter=None, segment_index=None):
+                                fallback_records=None, chapter=None, segment_index=None,
+                                provider_failure=None):
     """
     非同步生成單一段落的 Edge-TTS MP3。
     使用 Semaphore 限制最大並行數，失敗時最多重試 max_retries 次。
@@ -182,11 +183,17 @@ async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label,
     original_speech = speech_text_for_voice(text, voice)
     clean_t = sanitize_text(original_speech)
     attempts = []
+    if provider_failure is None:
+        provider_failure = []
 
     async with semaphore:
+        if provider_failure:
+            raise provider_failure[0]
         async def attempt_text(candidate, count, stage, target_mp3):
             last_error = None
             for attempt in range(max(0, int(count))):
+                if provider_failure:
+                    raise provider_failure[0]
                 try:
                     communicate = edge_tts.Communicate(candidate, voice, rate=rate)
                     await communicate.save(target_mp3)
@@ -205,7 +212,10 @@ async def _generate_one_segment(semaphore, text, mp3_path, wav_path, part_label,
                         if os.path.exists(target_mp3):
                             try: os.remove(target_mp3)
                             except OSError: pass
-                        raise TTSServiceUnavailable(status) from None
+                        failure = TTSServiceUnavailable(status)
+                        if not provider_failure:
+                            provider_failure.append(failure)
+                        raise failure from None
                     last_error = error
                     attempts.append({"stage": stage, "attempt": attempt + 1,
                                      "success": False, "reason": str(error)[:300]})
@@ -257,6 +267,7 @@ async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, 
     - 回傳 (generated_parts, valid_lines) 表示全部成功。
     """
     semaphore = asyncio.Semaphore(max_concurrency)
+    provider_failure = []
 
     # 整理每個段落的中繼資訊，保留 Cleaner 的空白行作為段落邊界。
     task_metas = []
@@ -297,7 +308,7 @@ async def _process_chapter_async(lines, book_title, chap_num, audio_dir, voice, 
                 semaphore, text, mp3_path, wav_path, part_label, voice,
                 rate, ffmpeg_path, max_retries, normalized_retries, split_retries,
                 silent_fallback, silent_duration, fallback_records, chap_num,
-                len(skip_flags) + 1,
+                len(skip_flags) + 1, provider_failure=provider_failure,
             ))
             skip_flags.append(False)
 
