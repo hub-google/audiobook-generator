@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1197,
-  "updated_at": "2026-12-01T07:08:21.566701+00:00",
+  "revision": 1198,
+  "updated_at": "2026-12-01T08:32:40.657373+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -240,7 +240,7 @@
         220,
         221
       ],
-      "status": "processing",
+      "status": "canceling",
       "workflow_phase": "processing",
       "stages": {
         "scrape": {
@@ -313,11 +313,11 @@
         }
       ],
       "retry_at": null,
-      "reason": null,
+      "reason": "user_cancelled",
       "hf_progress": {},
       "youtube_progress": {},
       "created_at": "2026-11-25T15:37:07.200948+00:00",
-      "updated_at": "2026-12-01T07:08:21.566671+00:00",
+      "updated_at": "2026-12-01T08:32:40.657333+00:00",
       "book_profile_id": "c74f35917bf2d06d",
       "profile_snapshot": {
         "book_profile_id": "c74f35917bf2d06d",
@@ -52958,6 +52958,7 @@
   "web_applied_issue_ids": [
     1000000005,
     1000000006,
-    13
+    13,
+    14
   ]
 }
