@@ -747,7 +747,9 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(needs.setup.outputs.source_max_parallel || '1') }}
+      # TTS / rendering workers must not inherit the chapter-source crawler rate limit.
+      # This stage uses saved chapter text; keep its compute parallelism independent.
+      max-parallel: 17
       matrix: ${{ fromJSON(needs.resume_planner.outputs.worker_matrix) }}
 
     steps:
