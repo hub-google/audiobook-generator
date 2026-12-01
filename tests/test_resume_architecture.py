@@ -47,23 +47,22 @@ class ResumeArchitectureTests(unittest.TestCase):
         self.assertNotEqual(base, segment_cache_key("同一句", "voice-b", "+0%", "cfg"))
         self.assertNotEqual(base, segment_cache_key("同一句", "voice-a", "+25%", "cfg"))
 
-    def test_tts_bounded_chain_records_silent_fallback(self):
+    def test_tts_bounded_chain_never_hides_missing_speech(self):
         records = []
         with tempfile.TemporaryDirectory() as directory, \
                 patch("src.tts_ms.edge_tts.Communicate", side_effect=RuntimeError("policy")), \
                 patch("src.tts_ms.asyncio.sleep"), \
-                patch("src.tts_ms.create_silent_wav", return_value=True):
+                patch("src.tts_ms.create_silent_wav", side_effect=AssertionError("silent substitution forbidden")):
+            audio_path = os.path.join(directory, "x.wav")
             result = asyncio.run(_generate_one_segment(
                 asyncio.Semaphore(1), "禁詞片段", os.path.join(directory, "x.mp3"),
-                os.path.join(directory, "x.wav"), "segment", "voice", max_retries=2,
-                normalized_retries=1, split_retries=1, fallback_records=records,
-                chapter=7, segment_index=3,
+                audio_path, "segment", "voice", max_retries=2,
+                normalized_retries=1, split_retries=1, silent_fallback=True,
+                fallback_records=records, chapter=7, segment_index=3,
             ))
-        self.assertTrue(result)
-        self.assertEqual(records[0]["chapter"], 7)
-        self.assertEqual(records[0]["segment_index"], 3)
-        self.assertTrue(records[0]["silent_fallback_used"])
-        self.assertEqual(len(records[0]["original_text_hash"]), 64)
+            self.assertFalse(os.path.exists(audio_path))
+        self.assertFalse(result)
+        self.assertFalse(records)
 
     def test_part_gap_requires_confirmed_source_missing(self):
         with self.assertRaises(ArtifactValidationError):
