@@ -1,0 +1,75 @@
+name: "AUDIO YouTube 與 HF 上傳授權預檢（一次性）"
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/audio-upload-auth-preflight-once.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify_upload_services:
+    name: "在不發布影片、不暴露金鑰的情況下，確認 YouTube OAuth 與 HF 授權"
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      YOUTUBE_REFRESH_TOKEN_1: ${{ secrets.YOUTUBE_REFRESH_TOKEN_1 }}
+      YOUTUBE_CLIENT_ID_1: ${{ secrets.YOUTUBE_CLIENT_ID_1 }}
+      YOUTUBE_CLIENT_SECRET_1: ${{ secrets.YOUTUBE_CLIENT_SECRET_1 }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_ARCHIVE_REPO: ${{ vars.HF_ARCHIVE_REPO }}
+    steps:
+      - name: Check OAuth refresh token, upload scopes and HF token
+        run: |
+          python - <<'PY'
+          import json, os, urllib.error, urllib.parse, urllib.request
+          def request(url, *, data=None, headers=None):
+              req = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data is not None else "GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      return response.status, json.load(response)
+              except urllib.error.HTTPError as error:
+                  try:
+                      code = json.load(error).get("error")
+                  except Exception:
+                      code = "unknown"
+                  print(f"Authentication endpoint rejected request: HTTP {error.code}, error={code}")
+                  raise SystemExit(1)
+          required = ["YOUTUBE_REFRESH_TOKEN_1", "YOUTUBE_CLIENT_ID_1", "YOUTUBE_CLIENT_SECRET_1", "HF_TOKEN"]
+          missing = [key for key in required if not os.environ.get(key)]
+          if missing:
+              raise SystemExit("Missing configured GitHub secret(s): " + ", ".join(missing))
+          values = {
+              "client_id": os.environ["YOUTUBE_CLIENT_ID_1"],
+              "client_secret": os.environ["YOUTUBE_CLIENT_SECRET_1"],
+              "refresh_token": os.environ["YOUTUBE_REFRESH_TOKEN_1"],
+              "grant_type": "refresh_token",
+          }
+          status, token_response = request(
+              "https://oauth2.googleapis.com/token",
+              data=urllib.parse.urlencode(values).encode("utf-8"),
+              headers={"Content-Type": "application/x-www-form-urlencoded"},
+          )
+          access_token = token_response.get("access_token")
+          if not access_token:
+              raise SystemExit("YouTube OAuth returned no access token")
+          status, tokeninfo = request(
+              "https://oauth2.googleapis.com/tokeninfo",
+              data=urllib.parse.urlencode({"access_token": access_token}).encode("utf-8"),
+              headers={"Content-Type": "application/x-www-form-urlencoded"},
+          )
+          scopes = set((tokeninfo.get("scope") or "").split())
+          acceptable = {
+              "https://www.googleapis.com/auth/youtube.upload",
+              "https://www.googleapis.com/auth/youtube",
+              "https://www.googleapis.com/auth/youtube.force-ssl",
+          }
+          if not scopes.intersection(acceptable):
+              raise SystemExit("YouTube authorization is valid but missing upload scope")
+          print("PASS: YouTube OAuth refresh + upload scope")
+          status, hf = request("https://huggingface.co/api/whoami-v2", headers={"Authorization": "Bearer " + os.environ["HF_TOKEN"]})
+          if not hf.get("name"):
+              raise SystemExit("Hugging Face authentication returned no account")
+          print("PASS: Hugging Face token")
+          archive_repo = (os.environ.get("HF_ARCHIVE_REPO") or "").strip()
+          print("HF archive repository configured: " + ("yes" if archive_repo else "no"))
+          PY
