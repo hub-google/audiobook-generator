@@ -76,7 +76,7 @@ def build_stage_settings(config):
                     "catalog_url": config.get("catalog_url"),
                     "parser": config.get("crawler") or {}},
         "cleaner": {"version": "cleaner-v5", **(config.get("cleaner") or {})},
-        "tts": {"version": "tts-v5-content-cache", **tts},
+        "tts": {**tts, "version": "tts-v6-strict-speech-no-silence"},
         "subtitle": {"version": "subtitle-v3-coverage", **(config.get("subtitle") or {}),
                      "coverage": validation.get("verify_subtitle_text_coverage", True)},
         "image": {"version": "chapter-image-v3", "cover": config.get("cover") or {},
