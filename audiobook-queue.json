@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1204,
-  "updated_at": "2026-12-02T01:22:26.599684+00:00",
+  "revision": 1205,
+  "updated_at": "2026-12-02T07:50:48.059951+00:00",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -240,7 +240,7 @@
         220,
         221
       ],
-      "status": "processing",
+      "status": "needs_attention",
       "workflow_phase": "processing",
       "stages": {
         "scrape": {
@@ -319,7 +319,7 @@
         }
       ],
       "retry_at": null,
-      "reason": null,
+      "reason": "ttsServiceUnavailable",
       "hf_progress": {},
       "youtube_progress": {},
       "created_at": "2026-11-25T15:37:07.200948+00:00",
