@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "revision": 1200,
-  "updated_at": "2026-12-01T08:39:01.999Z",
+  "revision": 1201,
+  "updated_at": "2026-12-02T01:21:12.401Z",
   "queue": [
     {
       "task_id": "book-20261125-fa954c09",
@@ -261,11 +261,11 @@
           "dispatched_at": "2026-11-30T19:07:07.628821+00:00"
         },
         "processing": {
-          "status": "failed",
-          "run_id": 46595922270,
-          "run_attempt": 1,
-          "reason": "tts_provider_403",
-          "completed_at": "2026-12-01T08:39:01.999Z"
+          "status": "pending",
+          "run_id": null,
+          "run_attempt": 0,
+          "reason": null,
+          "completed_at": null
         },
         "publication": {
           "status": "pending",
@@ -277,7 +277,7 @@
       },
       "scrape_run_id": 46339926340,
       "cover_run_id": 46491697900,
-      "processing_run_id": 46595922270,
+      "processing_run_id": null,
       "scrape_snapshot_id": "",
       "ad_review": {
         "status": "approved",
@@ -288,10 +288,10 @@
         "authorization": "User explicitly confirmed permission to adapt this work into an audiobook and publish it on YouTube on 2026-12-01.",
         "approved_at": "2026-11-30T18:52:04.852Z"
       },
-      "run_id": 46595922270,
-      "run_attempt": 1,
-      "execution_generation": 7,
-      "retry_requested_at": "2026-12-01T07:07:03.397Z",
+      "run_id": null,
+      "run_attempt": 0,
+      "execution_generation": 8,
+      "retry_requested_at": "2026-12-02T01:21:12.401Z",
       "run_history": [
         {
           "run_id": 46481088208,
@@ -319,11 +319,11 @@
         }
       ],
       "retry_at": null,
-      "reason": "tts_provider_403_wait_for_verified_fix",
+      "reason": "verified_tts_fix_clean_processing_restart",
       "hf_progress": {},
       "youtube_progress": {},
       "created_at": "2026-11-25T15:37:07.200948+00:00",
-      "updated_at": "2026-12-01T08:39:01.999Z",
+      "updated_at": "2026-12-02T01:21:12.401Z",
       "book_profile_id": "c74f35917bf2d06d",
       "profile_snapshot": {
         "book_profile_id": "c74f35917bf2d06d",
@@ -354,9 +354,9 @@
         "cleaner_fingerprint": "3652dfd9fe791a14d5285926c05405273728f9cb7ea81d261318f4a9efff79a8"
       },
       "artifact_source_run_id": null,
-      "dispatched_at": "2026-12-01T07:08:12.033756+00:00",
-      "run_conclusion": "cancelled",
-      "run_completed_at": "2026-12-01T08:39:01.999Z",
+      "dispatched_at": null,
+      "run_conclusion": null,
+      "run_completed_at": null,
       "auto_start_after_verified_preflight": true,
       "requeue_after_edit": false
     },
