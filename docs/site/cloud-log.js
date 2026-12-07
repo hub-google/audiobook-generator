@@ -6,7 +6,6 @@
  const id=name=>document.getElementById(name);
  const lines=[],tasks=new Map(),runs=new Map(),jobSteps=new Map();
  let paused=false,lastJobCheck=0,loading=false,lastSeenRevision=-1;
- let liveTaskId=null,liveCursor=0,liveBusy=false,lastLiveError="";
  const fmt=()=>new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
  function append(message){
   const entry="["+fmt()+"] "+String(message).replace(/\s+/g," ").slice(0,420);
@@ -21,7 +20,7 @@
   box.textContent=lines.slice(-500).join("\n")||"尚未取得雲端紀錄";
   if(nearBottom)box.scrollTop=box.scrollHeight;
   id("cloud-log-status").textContent=(paused?"已暫停｜":"自動更新中｜")+
-   "共 "+lines.length+" 筆｜每 12 秒檢查頁面資料／每 2 分鐘檢查工作步驟";
+   "共 "+lines.length+" 筆｜每 12 秒檢查頁面資料／每 5 分鐘檢查工作步驟";
  }
  function taskState(t){
   const stage=t.stages||{},hf=t.hf_progress||{},yt=t.youtube_progress||{};
@@ -70,7 +69,7 @@
   }
  }
  async function observeJobs(){
-  if(paused||loading||document.hidden||Date.now()-lastJobCheck<120000)return;
+  if(paused||loading||document.hidden||!id("runs")?.classList.contains("active")||$("progress-dialog")?.open||Date.now()-lastJobCheck<300000)return;
   const active=[...(queue?.queue||[])].filter(t=>
    ["preparing_assets","running","processing","dispatching","waiting_review","canceling"].includes(t.status));
   const t=active[0];if(!t)return;
@@ -94,40 +93,7 @@
    append("雲端工作步驟讀取暫時失敗："+(e.status||e.name||"NetworkError"));
   }finally{loading=false;}
  }
- async function pollLiveEvents(){
-  if(paused||liveBusy||document.hidden||!queue)return;
-  if(!id("runs")?.classList.contains("active"))return;
-  const task=[...(queue.queue||[]),...(queue.completed||[])].find(t=>
-   ["preparing_assets","processing","running","waiting_review","needs_attention"].includes(t.status))||
-   (queue.queue||[])[0];
-  if(!task)return;
-  const current=String(task.task_id||"");
-  if(current!==liveTaskId){liveTaskId=current;liveCursor=0;append("即時 Worker 日誌："+(task.book_title||current));}
-  liveBusy=true;
-  try{
-   const url="https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-web-commands/live_events"+
-    "?task_id="+encodeURIComponent(current)+"&after="+encodeURIComponent(liveCursor);
-   const response=await fetch(url,{cache:"no-store"});
-   if(!response.ok)throw Error("HTTP "+response.status);
-   const result=await response.json();
-   if(liveTaskId!==current)return;
-   for(const event of result.events||[]){
-    if(Number(event.id)<=liveCursor)continue;
-    liveCursor=Number(event.id);
-    const moment=new Date(event.created_at).toLocaleTimeString("zh-TW",{
-     timeZone:"Asia/Taipei",hour12:false});
-    append("Worker "+String(event.job_name||"")+
-     "｜"+moment+"｜"+String(event.level||"info")+"｜"+String(event.message||""));
-   }
-   lastLiveError="";
-  }catch(error){
-   if(lastLiveError!==error.message){
-    lastLiveError=error.message;
-    append("即時 Worker 日誌暫時無法同步："+error.message);
-   }
-  }finally{liveBusy=false;}
- }
- function tick(){if(paused)return;observeQueue();observeRuns();void observeJobs();void pollLiveEvents();}
+ function tick(){if(paused)return;observeQueue();observeRuns();void observeJobs();}
  async function synchronize(){
   if(paused)paused=false;
   append("手動更新雲端佇列與 Actions 紀錄");
@@ -149,10 +115,9 @@
    try{await navigator.clipboard.writeText(lines.join("\n"));notice("已複製 "+lines.length+" 筆站內執行日誌");}
    catch(e){notice("無法複製日誌："+e.message,"error");}
   });
-  append("AUDIO 雲端日誌就緒；原始 Run Logs 只會透過受保護的站內操作取得");
+  append("AUDIO 雲端狀態就緒；完整原始日誌請直接查看 GitHub Actions Run");
   setTimeout(tick,1200);
   setInterval(tick,12000);
-  setInterval(()=>{void pollLiveEvents();},5000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});
  });
 })();

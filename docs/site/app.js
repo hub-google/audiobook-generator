@@ -11,8 +11,7 @@ const SOURCES=[
 {id:"moon17",name:"月亮小說網",hosts:["17moon.com","www.17moon.com"]},
 {id:"book8",name:"無限小說",hosts:["8book.com","www.8book.com","v.8book.com","m.8book.com","i.8book.com"]}
 ];
-let progressGeneration=0,progressTaskId=null,progressTimer=null,progressJobRuns="",progressBusy=false,progressRawLog="";
-let progressLiveCursor=0,progressLiveBusy=false,progressArchiveLogLoaded=false;
+let progressGeneration=0,progressTaskId=null,progressTimer=null,progressJobRuns="",progressBusy=false,progressLastJobsCheck=0;
 let editCleanerInitial="",queue=null,queueSha=null,latestRuns=[],parsedCatalog=null,editorTaskId=null,reviewTaskId=null,chapterPickerExcluded=null,chapterPickerOrder=null,rankingNovels=[],rankingSelected=new Set(),selectedPending=new Set(),selectedCompleted=new Set(),chapterSelectedRows=new Set(),chapterPage=0,chapterPageSize=200,chapterEditingIndex=null,editorParsedCatalog=null,chapterPickerMode="create",pickerOriginalCatalog=null,pickerOriginalDuplicateState=null;
 const $=id=>document.getElementById(id), text=(node,value)=>{node.textContent=value==null?"":String(value)};
 function notice(message,kind="ok"){const n=$("message");text(n,message);n.className="notice"+(kind==="error"?" error":"");}
@@ -233,50 +232,20 @@ async function syncOverviewQueue(){
   return false;
  }finally{overviewPollInFlight=false;}
 }
-function renderProgressRawLog(){
- const target=$("progress-raw-log");if(!target)return;
- const term=$("progress-log-search")?.value.trim().toLocaleLowerCase()||"";
- const output=term?progressRawLog.split("\n").filter(x=>x.toLocaleLowerCase().includes(term)).slice(-1400).join("\n"):
-  progressRawLog.slice(-600000);
- text(target,output||"沒有符合關鍵字的日誌");
-}
-async function pollProgressLive(){
- if(!progressTaskId||!$("progress-dialog")?.open||progressLiveBusy||
-    progressArchiveLogLoaded||document.hidden)return;
- const current=progressTaskId,generation=progressGeneration;
- progressLiveBusy=true;
- try{
-  const endpoint="https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-web-commands/live_events"+
-   "?task_id="+encodeURIComponent(current)+"&after="+encodeURIComponent(progressLiveCursor);
-  const response=await fetch(endpoint,{cache:"no-store"});
-  if(!response.ok)throw Error("HTTP "+response.status);
-  const data=await response.json();
-  if(current!==progressTaskId||generation!==progressGeneration||!$("progress-dialog").open)return;
-  const events=(data.events||[]).filter(e=>Number(e.id)>progressLiveCursor);
-  for(const event of events){
-   progressLiveCursor=Math.max(progressLiveCursor,Number(event.id));
-   progressRawLog+="["+event.job_name+"] "+String(event.message||"")+"\n";
-  }
-  if(events.length){
-   progressRawLog=progressRawLog.slice(-950000);
-   renderProgressRawLog();
-   text($("progress-log-status"),"已取得 "+progressLiveCursor+" 筆序號內的即時 Worker 記錄，每 5 秒更新；可搜尋。");
-  }
- }catch(error){
-  if(current===progressTaskId)text($("progress-log-status"),"即時日誌暫時不可讀："+error.message+"；仍可取得完成後的原始 Run Logs。");
- }finally{progressLiveBusy=false;}
-}
-async function renderRunJobDetails(task){
+async function renderRunJobDetails(task,refreshArtifacts=true){
+ const generation=progressGeneration;
+ progressLastJobsCheck=Date.now();
  const container=$("progress-jobs");container.replaceChildren();
- const artifactsBox=$("progress-artifacts");artifactsBox.replaceChildren();
+ const artifactsBox=$("progress-artifacts");if(refreshArtifacts)artifactsBox.replaceChildren();
  const ids=[...new Set([task.scrape_run_id,task.cover_run_id,task.processing_run_id,task.run_id].filter(Boolean))];
  if(!ids.length){text(container,"目前尚無已啟動的 GitHub Actions");return;}
  for(const runId of ids){
+  if(generation!==progressGeneration||!$("progress-dialog").open)return;
   const section=document.createElement("section");section.className="progress-job-section";
   const heading=document.createElement("a");heading.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId);
   heading.target="_blank";heading.rel="noopener noreferrer";heading.textContent="Run #"+runId+" — 查看站內執行狀態";section.append(heading);
   const logLink=document.createElement("a");logLink.className="secondary";
-  logLink.textContent="查看 GitHub 原始 Worker 日誌（不轉存 SU）";
+  logLink.textContent="查看 GitHub 原始 Worker 日誌";
   logLink.href="https://github.com/"+REPO+"/actions/runs/"+encodeURIComponent(runId);
   logLink.target="_blank";logLink.rel="noopener noreferrer";section.append(logLink);
   const display=document.createElement("div");display.className="progress-job-list";display.textContent="讀取 Job 與 Step…";section.append(display);container.append(section);
@@ -290,6 +259,7 @@ async function renderRunJobDetails(task){
     for(const step of job.steps||[])lines.push("   "+(step.conclusion==="success"?"✓":step.conclusion==="failure"?"✕":"·")+" "+step.name+"　"+(step.conclusion||step.status||""));
    }
    display.textContent=lines.join("\n");
+   if(!refreshArtifacts)continue;
    try{
     const res=await request("/actions/runs/"+encodeURIComponent(runId)+"/artifacts?per_page=100");
     for(const item of (res.artifacts||[]).filter(x=>!x.expired)){
@@ -356,13 +326,14 @@ async function pollProgressNow(forceJobs=false){
   }
   renderProgressSummary(task);
   const runIds=progressRunIds(task);
-  if(forceJobs||runIds!==progressJobRuns){
+  if(forceJobs||runIds!==progressJobRuns||(["preparing_assets","running","processing","dispatching","waiting_review","canceling"].includes(task.status)&&Date.now()-progressLastJobsCheck>=300000)){
+   const refreshArtifacts=forceJobs||runIds!==progressJobRuns;
    progressJobRuns=runIds;
-   await renderRunJobDetails(task);
+   await renderRunJobDetails(task,refreshArtifacts);
   }
   if(generation!==progressGeneration||!$("progress-dialog").open)return;
   text($("progress-auto-status"),"最近同步："+new Date().toLocaleTimeString("zh-TW",{
-   timeZone:"Asia/Taipei",hour12:false})+"；每 15 秒自動更新佇列狀態");
+   timeZone:"Asia/Taipei",hour12:false})+"；每 15 秒同步佇列，執行中每 5 分鐘更新 Actions 步驟");
  }catch(error){
   if(generation===progressGeneration&&$("progress-dialog").open)
    text($("progress-auto-status"),"同步失敗："+error.message+"；會自動重試，亦可按鈕重新整理");
@@ -376,9 +347,6 @@ async function showProgress(id){
  if(!t)throw Error("找不到任務");
  progressGeneration++;progressTaskId=id;progressJobRuns=progressRunIds(t);
  if(progressTimer!==null){clearTimeout(progressTimer);progressTimer=null;}
- progressRawLog="";progressLiveCursor=0;progressArchiveLogLoaded=false;
- text($("progress-raw-log"),"即時 Worker 日誌載入中；若 Run 已完成可手動取得完整原始日誌。");
- $("progress-log-search").value="";
  renderProgressSummary(t);
  text($("progress-auto-status"),"工作步驟載入中；佇列將每 15 秒自動同步");
  $("progress-dialog").showModal();
@@ -905,8 +873,6 @@ document.addEventListener("DOMContentLoaded",()=>{
  for(const id of ["duplicate-number","duplicate-name","duplicate-pair","duplicate-only"])bind(id,"change",renderChapterPicker);
  bind("progress-close","click",()=>$("progress-dialog").close());
  bind("progress-refresh-now","click",()=>pollProgressNow(true));
- bind("progress-log-search","input",renderProgressRawLog);
- setInterval(()=>{void pollProgressLive();},5000);
  $("progress-dialog").addEventListener("close",()=>{
   progressGeneration++;progressTaskId=null;
   if(progressTimer!==null){clearTimeout(progressTimer);progressTimer=null;}

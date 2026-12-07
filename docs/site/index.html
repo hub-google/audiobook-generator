@@ -136,7 +136,7 @@
 <div class="table-wrap"><table><thead><tr><th>執行項目</th><th>觸發時間</th><th>狀態</th><th>連結</th></tr></thead><tbody id="runs-body"><tr><td colspan="4" class="empty">尚未載入</td></tr></tbody></table></div>
 <section class="form-card cloud-log-panel">
 <div class="section-head"><div><h3>雲端執行日誌（站內即時狀態）</h3>
-<p class="muted">整合 GitHub Run／Job 步驟與 HF、YouTube 進度變化；原始 Worker 日誌請從單本「進度」取得。</p></div></div>
+<p class="muted">整合 GitHub Run／Job 步驟與 HF、YouTube 進度變化；原始 Worker 日誌請從 GitHub Run 連結查看。</p></div></div>
 <div class="inline-actions">
 <button type="button" class="secondary" id="cloud-log-refresh">立即同步</button>
 <button type="button" class="secondary" id="cloud-log-pause">暫停自動更新</button>
@@ -192,10 +192,7 @@
 <pre id="progress-detail" class="progress-detail"></pre>
 <h3>Actions 工作與步驟</h3><div id="progress-jobs" class="progress-job-list" aria-live="polite"></div>
 <h3>GitHub 成品／審核 Artifact 下載</h3><div id="progress-artifacts" class="progress-artifact-list"></div>
-<section class="progress-log-panel"><h3>原始 Worker 執行日誌</h3>
-<p class="muted" id="progress-log-status">按上方各 Run 的「取得原始日誌」後，文字會直接顯示於此，不必跳到 GitHub。</p>
-<label>搜尋日誌<input type="search" id="progress-log-search" placeholder="搜尋 Worker、HF、YouTube、ERROR 或其他文字"></label>
-<pre id="progress-raw-log" class="progress-raw-log">尚未取得原始日誌</pre></section>
+<p class="muted">原始 Worker 日誌由 GitHub Actions 保留；點選上方 Run 的日誌連結即可查看，不另存副本。</p>
 <div class="dialog-actions"><button class="secondary" type="button" id="progress-close">關閉</button></div>
 </dialog>
 <dialog id="edit-dialog" class="editor-dialog" aria-labelledby="edit-title">
@@ -319,5 +316,5 @@
 <footer>資料由 GitHub API 即時讀取；GitHub Pages 不會在瀏覽器執行 Python、TTS 或影片轉檔。</footer>
 </main>
 </div>
-<script src="./app.js?v=20261130-public-cdn-queue-01" defer></script><script src="./bridge.js?v=20261201-manual-preview-01" defer></script><script src="./novel-search.js?v=20261130-audio-github-only-01" defer></script><script src="./cleaner-parity.js?v=20261130-audio-github-only-01" defer></script><script src="./review-inspector.js?v=20261201-manual-preview-01" defer></script><script src="./manual-cover.js?v=20261201-manual-preview-01" defer></script><script src="./batch-cover.js?v=20261130-audio-github-only-01" defer></script><script src="./external-info.js?v=20261130-audio-github-only-01" defer></script><script src="./draft-cover-info.js?v=20261130-prompt-cache-guard-01" defer></script><script src="./cloud-log.js?v=20261130-audio-github-only-01" defer></script>
+<script src="./app.js?v=20261207-actions-progress" defer></script><script src="./bridge.js?v=20261201-manual-preview-01" defer></script><script src="./novel-search.js?v=20261130-audio-github-only-01" defer></script><script src="./cleaner-parity.js?v=20261130-audio-github-only-01" defer></script><script src="./review-inspector.js?v=20261201-manual-preview-01" defer></script><script src="./manual-cover.js?v=20261201-manual-preview-01" defer></script><script src="./batch-cover.js?v=20261130-audio-github-only-01" defer></script><script src="./external-info.js?v=20261130-audio-github-only-01" defer></script><script src="./draft-cover-info.js?v=20261130-prompt-cache-guard-01" defer></script><script src="./cloud-log.js?v=20261207-actions-progress" defer></script>
 </body></html>

@@ -29,3 +29,9 @@
 - `tests/test_audio_github_only_storage.py` 驗證索引壓縮、SHA-256、原始 Artifact 保存與 SU 重複寫入禁令。
 - `tests/test_audio_persistent_precompute.py` 驗證 URL 版本、快取命中與無重算。
 - CI 包含 Python 全量測試、JavaScript 語法與桌面／手機 UI 驗收。
+
+## 2026-12-07：任務進度不使用 Supabase
+
+- 工作機直接輸出 stdout/stderr，GitHub Actions 保留原始日誌，不再鏡像日誌。
+- 網頁讀取 GitHub 公開佇列、Run/Job/Step；完整日誌由原始 Run 連結開啟。
+- 不使用 `Audio_Live_Events` 或日誌 Edge 路由，不新增清理排程。既有非日誌命令功能不在本次修改範圍。
