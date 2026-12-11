@@ -28,10 +28,10 @@
    catch{notice("無法複製網址，請使用瀏覽器的複製功能","error");}
   };
   if(!d.open)d.showModal();
-  const match=url.hostname==="github.com"&&url.pathname.match(/^\/hub-google\/audiobook-generator\/actions\/runs\/(\d+)/);
+  const match=url.hostname==="github.com"&&url.pathname.match(/^\/lab-google\/audiobook-generator\/actions\/runs\/(\d+)/);
   if(match){
    try{
-    const response=await fetch("https://api.github.com/repos/hub-google/audiobook-generator/actions/runs/"+match[1],{
+    const response=await fetch("https://api.github.com/repos/lab-google/audiobook-generator/actions/runs/"+match[1],{
      headers:{"Accept":"application/vnd.github+json"},cache:"no-store"});
     if(!response.ok)throw Error("目前無法取得工作資訊");
     const data=await response.json();

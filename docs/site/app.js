@@ -1,5 +1,5 @@
 "use strict";
-const REPO="hub-google/audiobook-generator",API="https://api.github.com/repos/"+REPO,QUEUE_BRANCH="automation-state",QUEUE_PATH="audiobook-queue.json";
+const REPO="lab-google/audiobook-generator",API="https://api.github.com/repos/"+REPO,QUEUE_BRANCH="automation-state",QUEUE_PATH="audiobook-queue.json";
 const SOURCES=[
 {id:"hjwzw",name:"黃金屋",hosts:["tw.hjwzw.com","www.hjwzw.com","hjwzw.com"]},
 {id:"shuba69",name:"69 書吧",hosts:["69shuba.com","www.69shuba.com"]},

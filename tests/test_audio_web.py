@@ -155,7 +155,7 @@ def test_github_pages_only_uses_issue_bridge_no_browser_pat():
     assert 'headers.Authorization="Bearer "' not in js
     assert 'window.audioIssueAction=send' in bridge
     assert 'fetch(EDGE+path' in bridge
-    assert "hub-google/audiobook-generator/issues/new" not in bridge
+    assert "lab-google/audiobook-generator/issues/new" not in bridge
     assert 'window.open("about:blank"' not in bridge
     assert 'window.addRankingToQueue=async function()' in bridge
 
@@ -381,7 +381,7 @@ def test_browser_syncs_queue_after_direct_site_action_without_pat():
     assert "audioAuth" not in bridge
     assert '"Authorization":"Bearer "+token' not in bridge
     assert "GITHUB_TOKEN" not in bridge
-    assert "hub-google/audiobook-generator/issues/new" not in bridge
+    assert "lab-google/audiobook-generator/issues/new" not in bridge
 
 
 def test_review_candidate_edit_remove_and_manual_add_match_desktop_gui():

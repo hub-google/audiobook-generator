@@ -11,8 +11,8 @@ from pathlib import Path
 import requests
 from playwright.sync_api import sync_playwright
 
-SITE = "https://hub-google.github.io/audiobook-generator/"
-QUEUE = ("https://raw.githubusercontent.com/hub-google/audiobook-generator/"
+SITE = "https://lab-google.github.io/audiobook-generator/"
+QUEUE = ("https://raw.githubusercontent.com/lab-google/audiobook-generator/"
          "automation-state/audiobook-queue.json")
 TASK_ID = "book-20261125-fa954c09"
 OUTPUT = Path("ui-test-screenshots")

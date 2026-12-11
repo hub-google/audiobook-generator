@@ -26,7 +26,7 @@ SOURCE_NAMES = {
     "sixk": "6K 小說", "xszj": "小說之家", "metanovel": "MetaNovel",
     "twkan": "天天看", "moon17": "月亮小說網", "book8": "無限小說",
 }
-USER_AGENT = "Mozilla/5.0 (compatible; AUDIO-Search/1.0; +https://github.com/hub-google/audiobook-generator)"
+USER_AGENT = "Mozilla/5.0 (compatible; AUDIO-Search/1.0; +https://github.com/lab-google/audiobook-generator)"
 TIMEOUT = 12
 TO_SIMPLIFIED = OpenCC("t2s")
 
@@ -112,7 +112,7 @@ def native_results(keyword, source):
     if source.source_id == "shuba69":
         try:
             response = requests.get(
-                "https://hub-google.github.io/audiobook-generator/full-novels.json",
+                "https://lab-google.github.io/audiobook-generator/full-novels.json",
                 headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
             response.raise_for_status()
             novels = response.json().get("novels", [])

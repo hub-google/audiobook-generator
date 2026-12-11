@@ -57,9 +57,9 @@ jobs:
           assert 'type="password"' not in site, "網站不應顯示登入密碼欄"
           assert 'id="github-token"' not in site, "網站不應要求 GitHub PAT"
           endpoint = "https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-web-commands/status"
-          response = requests.get(endpoint, headers={"Origin": "https://hub-google.github.io"}, timeout=30)
+          response = requests.get(endpoint, headers={"Origin": "https://lab-google.github.io"}, timeout=30)
           assert response.status_code == 200, "免登入狀態服務 HTTP " + str(response.status_code)
-          assert response.headers.get("Access-Control-Allow-Origin") == "https://hub-google.github.io"
+          assert response.headers.get("Access-Control-Allow-Origin") == "https://lab-google.github.io"
           assert isinstance(response.json().get("requests"), list), "操作服務沒有回傳任務陣列"
           print("AUDIO no-login live endpoint: PASS")
           PY

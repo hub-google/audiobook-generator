@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 
 BASE = "https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-novel-search"
-ORIGIN = "https://hub-google.github.io"
+ORIGIN = "https://lab-google.github.io"
 
 
 def query(params, origin=ORIGIN):

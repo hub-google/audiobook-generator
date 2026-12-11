@@ -3,8 +3,8 @@ import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.10.0";
 
 const PROJECT = Deno.env.get("SUPABASE_URL") || "";
 const SECRET = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const ORIGIN = "https://hub-google.github.io";
-const REPO = "hub-google/audiobook-generator";
+const ORIGIN = "https://lab-google.github.io";
+const REPO = "lab-google/audiobook-generator";
 const admin = createClient(PROJECT, SECRET, { auth: { persistSession: false, autoRefreshToken: false } });
 const jwks = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 const ops = new Set(["enqueue","batch_add","edit","move","status","delete","complete","restore","requeue","cancel","review","dispatch","preview","ping","manual_cover","export_artifacts","batch_cover_info","fetch_artifact","fetch_logs","manual_cover_prequeue","cover_info_prequeue"]);

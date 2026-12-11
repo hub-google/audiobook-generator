@@ -312,7 +312,7 @@ class AudiobookGUIApp(ReviewMixin, QueueOperationsMixin, WorkflowMixin):
 
     def _github_settings(self):
         load_dotenv(ENV_PATH, override=True)
-        repo = os.getenv("GITHUB_REPO", "hub-google/audiobook-generator")
+        repo = os.getenv("GITHUB_REPO", "lab-google/audiobook-generator")
         token = os.getenv("GITHUB_TOKEN", "")
         if not token:
             gh_candidates = [

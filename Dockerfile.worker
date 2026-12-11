@@ -1,6 +1,6 @@
 FROM python:3.11-slim-bookworm
 
-LABEL org.opencontainers.image.source="https://github.com/hub-google/audiobook-generator"
+LABEL org.opencontainers.image.source="https://github.com/lab-google/audiobook-generator"
 LABEL org.opencontainers.image.description="Pinned runtime for the audiobook production pipeline"
 
 ENV DEBIAN_FRONTEND=noninteractive \

@@ -12,12 +12,12 @@
   window.audioShowManualCoverPreview?.(id,url,status);
  }
  window.audioReadManualCover=async function(task){
-  const response=await fetch("https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
+  const response=await fetch("https://raw.githubusercontent.com/lab-google/audiobook-generator/automation-state/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
   if(!response.ok)return null;
   const json=await response.json();
   const book=json.books?.[task.book_profile_id]||Object.values(json.books||{}).find(b=>b.catalog_url===task.catalog_url);
   const entry=book?.manual_cover||{};
-  if(entry.provider!=="github"||entry.repo!=="hub-google/audiobook-generator"||!["automation-state","main"].includes(entry.branch)||!new RegExp("^manual-covers/[A-Za-z0-9_-]+/master_cover[.]jpg$").test(entry.remote_path))return null;
+  if(entry.provider!=="github"||entry.repo!=="lab-google/audiobook-generator"||!["automation-state","main"].includes(entry.branch)||!new RegExp("^manual-covers/[A-Za-z0-9_-]+/master_cover[.]jpg$").test(entry.remote_path))return null;
   const image=await fetch("https://raw.githubusercontent.com/"+entry.repo+"/"+entry.branch+"/"+entry.remote_path+"?_="+Date.now(),{cache:"no-store"});
   if(!image.ok)throw Error("已儲存封面無法讀取（HTTP "+image.status+"）");
   const bytes=await image.arrayBuffer();
@@ -65,12 +65,12 @@
  async function restoreExisting(url){
   const targetUrl=url;
   try{
-   const response=await fetch("https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
+   const response=await fetch("https://raw.githubusercontent.com/lab-google/audiobook-generator/automation-state/audiobook-book-profiles.json?_="+Date.now(),{cache:"no-store"});
    if(!response.ok)return;
    const json=await response.json();
    const book=Object.values(json.books||{}).find(b=>b.catalog_url===targetUrl);
    const entry=book?.manual_cover||{};
-   if(entry.provider!=="github"||entry.repo!=="hub-google/audiobook-generator"||
+   if(entry.provider!=="github"||entry.repo!=="lab-google/audiobook-generator"||
       !["automation-state","main"].includes(entry.branch)||!/^manual-covers\/[A-Za-z0-9_/-]+\/master_cover\.jpg$/.test(entry.remote_path))return;
    const ref="https://raw.githubusercontent.com/"+entry.repo+"/"+entry.branch+"/"+entry.remote_path;
    const image=await fetch(ref,{cache:"no-store"});

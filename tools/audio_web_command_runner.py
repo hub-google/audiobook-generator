@@ -24,7 +24,7 @@ from tools.stage_audio_export import chunk_names, CHUNK_SIZE
 # Live integration smoke: download one existing tiny Artifact and its Run logs with protected staging.
 # Regression: verify site-owned small bundle export dispatches and stages through GitHub OIDC.
 # Live export regression after dependency fix: do not mutate real audiobook queue.
-REPO = "hub-google/audiobook-generator"
+REPO = "lab-google/audiobook-generator"
 EDGE = "https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-web-commands"
 
 

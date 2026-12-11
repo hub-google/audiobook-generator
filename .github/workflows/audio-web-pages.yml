@@ -72,7 +72,7 @@ jobs:
           python - <<'PY'
           import requests, time, hashlib
           from pathlib import Path
-          url="https://hub-google.github.io/audiobook-generator/"
+          url="https://lab-google.github.io/audiobook-generator/"
           error=""
           for i in range(18):
               try:
@@ -102,7 +102,7 @@ jobs:
                   assert '疑似殘留：' in review_js.text and 'Array.from(raw.trim())' in review_js.text, "H23 GUI parity not deployed"
                   api=requests.get(
                       "https://unapiwajmgqqtdkixaab.supabase.co/functions/v1/audio-web-commands/status",
-                      timeout=20,headers={"Origin":"https://hub-google.github.io"})
+                      timeout=20,headers={"Origin":"https://lab-google.github.io"})
                   assert api.status_code==200 and isinstance(api.json().get("requests"),list), f"API HTTP {api.status_code}"
                   print("LIVE AUDIO PAGES: PASS; no login, submitted queue and command API online")
                   break

@@ -100,7 +100,7 @@ def test_batch_export_uses_only_authorized_task_runs():
     def api_mock(method,path,token,repo,**kwargs):
         called.append((method,path,kwargs));return {}
     with patch("tools.audio_issue_command.api",side_effect=api_mock):
-        result,should_dispatch=apply_command({"op":"export_artifacts","data":{"task_ids":[t["task_id"]]}},Store(),None,365,"dummy","hub-google/audiobook-generator")
+        result,should_dispatch=apply_command({"op":"export_artifacts","data":{"task_ids":[t["task_id"]]}},Store(),None,365,"dummy","lab-google/audiobook-generator")
     assert "3 Runs" in result and should_dispatch is False
     assert called[0][1]=="actions/workflows/audio-export-artifacts.yml/dispatches"
     assert called[0][2]["json"]["inputs"]["source_run_ids"]=="101,102,103"

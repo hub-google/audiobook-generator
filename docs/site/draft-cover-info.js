@@ -31,7 +31,7 @@
   showInfo({});
   $("draft-cover-info-status").textContent="正在讀取 GitHub 已保存的封面 Prompt（不呼叫 Gemini）…";
   $("draft-cover-info-dialog").showModal();
-  const root="https://raw.githubusercontent.com/hub-google/audiobook-generator/automation-state/";
+  const root="https://raw.githubusercontent.com/lab-google/audiobook-generator/automation-state/";
   try{
    const key=await profileKey(current.catalog_url);
    const canonical=new URL(current.catalog_url);canonical.hash="";
